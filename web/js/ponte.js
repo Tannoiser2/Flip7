@@ -16,9 +16,11 @@ let salvato = '';
 function base() {
   return location.href.split('?')[0].split('#')[0].replace(/index\.html$/, '');
 }
-async function pronta() {
-  if (!rete) { rete = creaRete(); await rete.init(); }
-  return rete;
+let avvio = null;
+// una sola inizializzazione, anche se la chiedono in due nello stesso momento
+function pronta() {
+  if (!avvio) { const r = creaRete(); avvio = r.init().then(() => { rete = r; return r; }); }
+  return avvio;
 }
 
 window.FR = {
