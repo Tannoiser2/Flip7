@@ -1,0 +1,13 @@
+{
+  "titolo": "Flip 7",
+  "sottotitolo": "con With a Vengeance",
+  "descrizione": "Il gioco di carte in cui si tenta la sorte: gira un numero dopo l'altro, ma se esce un doppione sballi. La TV fa da tabellone con le foto dei giocatori, le loro carte e i punteggi; si entra inquadrando un QR code, ci si fa un selfie e si gioca dal telefono, che calcola anche il rischio di sballare. I posti vuoti li gioca l'IA. C'è anche la variante cattiva With a Vengeance (Ruba, Scambia, Scarta, modificatori negativi) con la Brutal mode.",
+  "online": true,
+  "sezione": "conversione",
+  "ordine": 199,
+  "generi": [
+    "Carte",
+    "Famiglia",
+    "Party"
+  ]
+}

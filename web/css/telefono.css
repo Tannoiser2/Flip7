@@ -1,0 +1,150 @@
+/* Il telefono di Flip 7: colori e caratteri delle carte (crema, blu, rosso, giallo). Niente scorrimento. */
+@font-face { font-family: 'Bungee'; src: url('../font/Bungee-Regular.ttf'); }
+@font-face { font-family: 'BungeeInline'; src: url('../font/BungeeInline-Regular.ttf'); }
+@font-face { font-family: 'Barlow'; src: url('../font/BarlowCondensed-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Barlow'; src: url('../font/BarlowCondensed-Medium.ttf'); font-weight: 500; }
+:root { --crema: #f3e6c4; --carta: #fff8e6; --blu: #2a2f7a; --rosso: #e5412d; --giallo: #f6c22e; --verde: #2f9e57; --grigio: #8d8676; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--crema); color: var(--blu); font-family: 'Barlow', sans-serif; font-weight: 500;
+  overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+body.lampo { animation: lampo .7s; }
+@keyframes lampo { 0%, 60% { background: var(--giallo); } 30%, 100% { background: var(--crema); } }
+#app { height: 100dvh; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.bottone { font-family: 'Bungee'; font-size: 26px; color: #fff; background: var(--rosso); border: 4px solid var(--blu); border-radius: 16px;
+  padding: 12px 18px; min-width: 150px; box-shadow: 0 5px 0 rgba(42,47,122,.35); white-space: nowrap; }
+.bottone.verde { background: var(--verde); }
+.bottone:active, .mazzo:active { transform: translateY(3px); box-shadow: none; }
+.bottone small { display: block; font-family: 'Barlow'; font-size: 18px; font-weight: 700; }
+
+/* ---- ingresso e sala d'attesa */
+.ingresso { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
+.logo { font-family: 'BungeeInline'; font-size: min(22vw, 96px); line-height: 1; color: var(--giallo); -webkit-text-stroke: 3px var(--blu); white-space: nowrap; }
+.foglio { width: min(100%, 420px); background: var(--carta); border: 5px solid var(--blu); border-radius: 24px; padding: 18px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; box-shadow: 0 8px 0 rgba(42,47,122,.25); text-align: center; }
+.foglio h2 { font-family: 'Bungee'; font-size: 24px; margin: 4px 0; color: var(--rosso); }
+.selfie { width: 132px; height: 132px; border-radius: 50%; border: 5px solid var(--blu); background: var(--giallo); overflow: hidden;
+  display: flex; align-items: center; justify-content: center; font-family: 'Bungee'; font-size: 17px; line-height: 1.15; min-width: 132px; }
+.selfie img { width: 100%; height: 100%; object-fit: cover; }
+.piccolo { font-size: 18px; color: var(--grigio); min-width: 200px; }
+.campo { width: 100%; min-width: 200px; font-family: 'Bungee'; font-size: 24px; text-align: center; color: var(--blu); background: #fff;
+  border: 4px solid var(--blu); border-radius: 14px; padding: 10px; outline: none; user-select: text; -webkit-user-select: text; }
+.campo.codice { letter-spacing: 8px; text-transform: uppercase; }
+.errore { min-height: 22px; color: var(--rosso); font-weight: 700; font-size: 19px; }
+.presenti { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.presenti div { display: flex; align-items: center; gap: 6px; font-size: 19px; background: #fff; border: 2px solid var(--blu); border-radius: 30px; padding: 3px 12px 3px 3px; white-space: nowrap; }
+
+.avatar { width: 40px; height: 40px; min-width: 40px; border-radius: 50%; border: 3px solid var(--blu); overflow: hidden; display: inline-flex;
+  align-items: center; justify-content: center; font-family: 'Bungee'; font-size: 16px; color: #fff; background: var(--grigio); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar.grande { width: 58px; height: 58px; min-width: 58px; font-size: 24px; }
+.stato { font-family: 'Bungee'; font-size: 12px; color: #fff; border-radius: 8px; padding: 2px 7px; border: 2px solid var(--blu); white-space: nowrap; }
+.stato.gioco { background: var(--verde); } .stato.fermo { background: #2a6fdb; } .stato.sballato { background: var(--rosso); } .stato.f7 { background: var(--giallo); color: var(--blu); }
+.carta { display: block; border: 2px solid var(--blu); border-radius: 6px; box-shadow: 2px 3px 0 rgba(0,0,0,.2); }
+
+/* ---- gioco */
+.gioco { height: 100%; display: flex; flex-direction: column; position: relative; }
+.gioco header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--carta); border-bottom: 4px solid var(--blu); }
+.gioco.vengeance header { border-bottom-color: var(--rosso); }
+.chi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chi b { font-family: 'Bungee'; font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chi > span { font-size: 18px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.totale { font-family: 'BungeeInline'; font-size: 44px; line-height: .9; text-align: right; min-width: 70px; }
+.totale small { display: block; font-family: 'Barlow'; font-size: 15px; color: var(--grigio); font-weight: 700; }
+.messaggio { background: var(--blu); color: #fff; font-weight: 700; font-size: 20px; padding: 7px 12px; min-height: 40px; text-align: center; }
+.messaggio.mio { background: var(--giallo); color: var(--blu); }
+.gioco main { flex: 1; min-height: 0; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.gioco nav { display: flex; border-top: 4px solid var(--blu); background: var(--carta); padding-bottom: env(safe-area-inset-bottom); }
+.gioco nav button { flex: 1; min-width: 90px; font-family: 'Bungee'; font-size: 13px; padding: 13px 2px; border-right: 2px solid var(--blu); white-space: nowrap; }
+.gioco nav button:last-child { border-right: 0; }
+.gioco nav button.su { background: var(--giallo); }
+
+.mie { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 6px; align-content: center; justify-content: center; overflow: hidden; }
+.mie .carta { width: 23%; max-width: 130px; height: auto; }
+.mie.c2 .carta { width: 40%; max-width: 190px; }
+.mie.c6 .carta { width: 30%; max-width: 120px; }
+.mie.c8 .carta { width: 22%; max-width: 100px; }
+.mie.c12 .carta { width: 15%; max-width: 70px; }
+.mie.compatta { flex: 0 0 auto; flex-wrap: nowrap; }
+.mie.compatta .carta { width: auto; height: 64px; min-width: 0; flex-shrink: 1; }
+.mie.sballato .carta { filter: grayscale(1) brightness(.75); }
+.vuoto { grid-column: 1 / -1; text-align: center; font-size: 22px; color: var(--grigio); min-width: 200px; }
+.aspetta { text-align: center; font-size: 24px; padding: 14px; background: var(--carta); border: 3px solid var(--blu); border-radius: 16px; }
+.turno { display: flex; gap: 12px; align-items: stretch; justify-content: center; }
+.mazzo { position: relative; width: 38%; max-width: 150px; min-width: 110px; border-radius: 10px; box-shadow: 0 6px 0 rgba(42,47,122,.35); }
+.mazzo img { width: 100%; display: block; border: 4px solid var(--blu); border-radius: 10px; }
+.mazzo b { position: absolute; left: -6px; right: -6px; top: 50%; transform: translateY(-50%) rotate(-8deg); font-family: 'Bungee'; font-size: 26px; color: #fff;
+  background: var(--rosso); border: 4px solid var(--blu); border-radius: 10px; padding: 4px 0; white-space: nowrap; }
+.turno .fermo { flex: 1; font-size: 25px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.obbligo { flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; font-family: 'Bungee'; font-size: 20px; text-align: center; color: var(--rosso); }
+.rischio { font-size: 20px; font-weight: 700; padding: 8px; border: 3px solid var(--blu); border-radius: 12px; background: #fff; white-space: nowrap; }
+.rischio.basso b { color: var(--verde); } .rischio.medio b { color: #d98200; } .rischio.alto b { color: var(--rosso); }
+
+.scelta { display: flex; flex-direction: column; gap: 8px; }
+.incarta { display: flex; gap: 10px; align-items: center; font-size: 19px; font-weight: 700; }
+.incarta .media { width: 70px; min-width: 70px; }
+.incarta span { flex: 1; min-width: 120px; }
+.bersagli { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bersagli button { display: grid; grid-template-columns: 44px 1fr; column-gap: 8px; align-items: center; text-align: left; background: #fff; border: 4px solid var(--rosso);
+  border-radius: 14px; padding: 6px 8px; min-width: 140px; box-shadow: 0 4px 0 rgba(42,47,122,.3); }
+.bersagli .avatar { grid-row: span 2; }
+.bersagli b { font-family: 'Bungee'; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bersagli small { font-size: 15px; color: var(--grigio); white-space: nowrap; overflow: hidden; }
+.scelta.carte .riga { display: flex; align-items: center; gap: 8px; background: #fff; border: 3px solid var(--blu); border-radius: 12px; padding: 4px 6px; }
+.scelta.carte .di { width: 84px; min-width: 84px; display: flex; flex-direction: column; align-items: center; font-size: 14px; }
+.scelta.carte .di b { max-width: 84px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scelta.carte .lista { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 46px)); gap: 5px; }
+.scelta.carte .lista .carta { width: 100%; border-color: var(--rosso); }
+
+/* ---- tavolo */
+.tavolo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+.tavolo .riga { flex: 1; min-height: 0; max-height: 86px; display: flex; align-items: center; gap: 8px; background: #fff; border: 3px solid var(--blu); border-radius: 12px; padding: 3px 8px; }
+.tavolo .riga.tocca { background: #fff3b8; border-color: var(--rosso); }
+.tavolo .riga.sballato { background: #ddd6c6; }
+.tavolo .riga.io { border-width: 5px; }
+.tavolo .dati { width: 104px; min-width: 104px; display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 700; }
+.tavolo .dati b { font-family: 'Bungee'; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tavolo .dati > span { white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+.tavolo .mini { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 3px; overflow: hidden; }
+.tavolo .mini .carta { height: min(100%, 62px); width: auto; flex-shrink: 1; min-width: 0; border-width: 1px; box-shadow: none; }
+.tavolo .riga.sballato .carta { filter: grayscale(1) brightness(.75); }
+.tavolo .tot { font-family: 'BungeeInline'; font-size: 26px; min-width: 52px; text-align: right; }
+.mazzetto { text-align: center; font-size: 17px; font-weight: 700; color: var(--grigio); white-space: nowrap; }
+
+/* ---- probabilità */
+.prob { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.prob .grande { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 4px solid var(--blu); border-radius: 14px; padding: 6px 14px; }
+.prob .grande small { font-size: 19px; font-weight: 700; flex: 1; min-width: 150px; }
+.prob .grande b { font-family: 'BungeeInline'; font-size: 50px; line-height: 1; }
+.prob .basso b { color: var(--verde); } .prob .medio b { color: #d98200; } .prob .alto b { color: var(--rosso); }
+.barra { display: grid; grid-template-columns: 150px 1fr 54px; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; }
+.barra span { white-space: nowrap; }
+.barra i { height: 14px; background: rgba(42,47,122,.15); border-radius: 7px; overflow: hidden; }
+.barra u { display: block; height: 100%; background: var(--blu); }
+.barra.ok u { background: var(--verde); } .barra.male u { background: var(--rosso); }
+.barra b { text-align: right; }
+.conti { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.conti div { background: #fff; border: 3px solid var(--blu); border-radius: 12px; text-align: center; font-size: 17px; font-weight: 700; padding: 4px; white-space: nowrap; }
+.conti b { display: block; font-family: 'Bungee'; font-size: 28px; }
+.consiglio { font-family: 'Bungee'; font-size: 17px; text-align: center; color: #fff; background: var(--verde); border: 3px solid var(--blu); border-radius: 12px; padding: 7px; }
+.consiglio.fermati { background: var(--rosso); }
+.titolino { font-size: 16px; font-weight: 700; color: var(--grigio); text-align: center; }
+.numeri { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.numeri div { background: #fff; border: 2px solid var(--blu); border-radius: 8px; text-align: center; padding: 1px 0; }
+.numeri b { display: block; font-family: 'Bungee'; font-size: 17px; }
+.numeri span { font-size: 16px; font-weight: 700; color: var(--grigio); }
+.numeri .mio { background: var(--rosso); color: #fff; } .numeri .mio span { color: #fff; }
+.numeri .finito { opacity: .35; }
+
+/* ---- fine round e fine partita */
+.sovra { position: absolute; inset: 0; background: rgba(20,22,64,.78); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 5; }
+.sovra h2 { font-size: 26px; }
+.sovra p { font-size: 18px; margin: 4px 0; min-width: 200px; }
+.classifica { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.classifica div { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid var(--blu); border-radius: 10px; padding: 2px 8px; }
+.classifica div.io { background: #fff3b8; }
+.classifica .avatar { width: 32px; height: 32px; min-width: 32px; font-size: 13px; }
+.classifica b { flex: 1; min-width: 0; text-align: left; font-family: 'Bungee'; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.classifica span { font-family: 'Bungee'; font-size: 16px; min-width: 44px; text-align: right; }
+.classifica .piu { color: var(--verde); } .classifica .zero { color: var(--rosso); }
+.classifica em { font-style: normal; font-family: 'BungeeInline'; font-size: 24px; min-width: 56px; text-align: right; }

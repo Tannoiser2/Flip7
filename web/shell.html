@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2a2f7a">
+<title>Flip 7 - il tabellone</title>
+<link rel="icon" href="img/icona.png">
+<style>
+@font-face { font-family: 'Bungee'; src: url('font/Bungee-Regular.ttf'); }
+@font-face { font-family: 'BungeeInline'; src: url('font/BungeeInline-Regular.ttf'); }
+@font-face { font-family: 'Barlow'; src: url('font/BarlowCondensed-Bold.ttf'); }
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { color: #2a2f7a; background: #f3e6c4; overflow: hidden; touch-action: none; font-family: 'Barlow', sans-serif; }
+#canvas { display: block; width: 100vw; height: 100vh; }
+#canvas:focus { outline: none; }
+#avvio { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: repeating-conic-gradient(from 0deg at 50% 120%, #f3e6c4 0deg 12deg, #f6dc8f 12deg 24deg); z-index: 10; text-align: center; padding: 20px; }
+#avvio h1 { font-family: 'BungeeInline'; font-size: min(20vw, 190px); line-height: 1; margin: 0; color: #f6c22e; -webkit-text-stroke: 5px #2a2f7a; white-space: nowrap; }
+#avvio .box { background: #fff8e6; border: 6px solid #2a2f7a; border-radius: 26px; padding: 20px 34px; max-width: 700px; box-shadow: 0 10px 0 rgba(42,47,122,.3); }
+#avvio p { font-size: 26px; margin: 8px 0; }
+#avvio button { font-family: 'Bungee', sans-serif; font-size: 44px; color: #fff; background: #e5412d; border: 5px solid #2a2f7a;
+  border-radius: 18px; padding: 10px 40px; cursor: pointer; white-space: nowrap; }
+#avvio button:active { transform: scale(.97); }
+#avvio .piccolo { font-size: 21px; color: #8d8676; }
+#avvio a { color: #e5412d; }
+#stato { font-size: 22px; min-height: 30px; }
+#stato progress { width: 360px; height: 18px; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Il tuo browser non supporta i canvas.</canvas>
+<div id="avvio">
+  <h1>FLIP 7</h1>
+  <div class="box">
+    <p>Questo è il <b>tabellone</b>: mettilo sulla TV (o gioca da qui contro l'IA).</p>
+    <button id="apri">APRI IL TAVOLO</button>
+    <p class="piccolo">I giocatori usano il telefono: inquadrano il codice che compare sul tabellone.<br>
+    Sei un giocatore? <a href="telefono.html">Entra dal telefono</a></p>
+  </div>
+  <div id="stato"></div>
+</div>
+<script src="js/vendor/qrcode.js"></script>
+<div id="versione" style="position:fixed;right:8px;bottom:2px;color:#8d8676;font-size:12px;z-index:11">versione __VERSIONE__</div>
+<script src="$GODOT_URL?v=__VERSIONE__"></script>
+<script type="module">
+import './js/ponte.js?v=__VERSIONE__';
+import { sbloccaAudio } from './js/suoni.js';
+
+const GODOT_CONFIG = $GODOT_CONFIG;
+// ogni pubblicazione ha il suo numero: il browser non riusa la versione vecchia del gioco
+GODOT_CONFIG.mainPack = (GODOT_CONFIG.mainPack || 'index.pck') + '?v=__VERSIONE__';
+const engine = new Engine(GODOT_CONFIG);
+const stato = document.getElementById('stato');
+const q = new URLSearchParams(location.search);
+
+async function schermoAcceso() {
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { /* ok */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schermoAcceso(); });
+
+let partito = false;
+async function parti() {
+  if (partito) return;
+  partito = true;
+  sbloccaAudio(); schermoAcceso();
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) {
+    stato.textContent = 'Questo browser non riesce ad aprire il gioco: ' + missing.join(', ');
+    return;
+  }
+  stato.innerHTML = 'Mescolo le carte... <progress id="pr"></progress>';
+  const pr = document.getElementById('pr');
+  try {
+    await engine.startGame({
+      onProgress(cur, tot) { if (cur > 0 && tot > 0) { pr.value = cur; pr.max = tot; } },
+    });
+    document.getElementById('avvio').remove();
+    document.getElementById('versione').remove();
+  } catch (e) {
+    console.error(e);
+    stato.textContent = 'Errore: ' + (e?.message || e);
+  }
+}
+document.getElementById('apri').addEventListener('click', parti);
+if (q.has('auto')) parti();
+</script>
+</body>
+</html>
