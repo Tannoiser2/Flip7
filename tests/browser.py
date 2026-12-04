@@ -76,7 +76,8 @@ with sync_playwright() as pw:
         if passi in (40, 120): tv.screenshot(path=os.path.join(FOTO, f'tv_{variante}_gioco{passi}.png'))
         for nome, t in telefoni:
             if t.locator('.sovra h2').count():
-                testo = t.locator('.sovra h2').inner_text()
+                try: testo = t.locator('.sovra h2').inner_text(timeout=800)
+                except Exception: continue
                 if 'VINTO' in testo:
                     finita = True; foto(t, f'tel_{variante}_fine'); break
                 foto(t, f'tel_{variante}_round'); foto(tv, f'tv_{variante}_round')
