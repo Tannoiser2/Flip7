@@ -29,8 +29,8 @@ function rumore(t0, dur, vol = 0.3, filtro = 1200) {
   s.start(ctx.currentTime + t0);
 }
 const SUONI = {
-  carta() { rumore(0, 0.09, 0.35, 3800); },
-  numero() { rumore(0, 0.07, 0.25, 3800); nota(660, 0.05, 0.12, 'triangle', 0.1); },
+  carta() { rumore(0, 0.14, 0.07, 900); },
+  numero() { nota(520, 0, 0.1, 'sine', 0.05); },
   sballa() { nota(420, 0, 0.5, 'sawtooth', 0.1, 110); nota(210, 0.05, 0.55, 'square', 0.05, 70); },
   ferma() { nota(784, 0, 0.1, 'square', 0.06); nota(1175, 0.09, 0.2, 'square', 0.06); },
   azione() { nota(300, 0, 0.25, 'sawtooth', 0.07, 1200); nota(1500, 0.22, 0.18, 'triangle', 0.1); },

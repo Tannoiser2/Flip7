@@ -652,19 +652,11 @@ func _opzione(k: String, v: Variant) -> void:
 	_pubblica()
 
 # ---------------------------------------------------------------- disegno: tavolo
+## I giocatori stanno in righe orizzontali (ritratto, fila di carte, punteggio): una colonna fino a 6,
+## due colonne da 7 a 10. L'altezza delle righe si adatta per farli stare tutti nella finestra.
 func _griglia(n: int) -> Vector2i:
-	var largo := size.x / maxf(size.y, 1.0) > 1.5
-	if n <= 2:
-		return Vector2i(2, 1)
-	if n <= 4:
-		return Vector2i(2, 2)
-	if n <= 6:
-		return Vector2i(3, 2)
-	if n <= 8:
-		return Vector2i(4, 2) if largo else Vector2i(3, 3)
-	if n == 9:
-		return Vector2i(3, 3)
-	return Vector2i(5, 2) if largo else Vector2i(4, 3)
+	var colonne := 1 if n <= 6 else 2
+	return Vector2i(colonne, int(ceil(float(n) / colonne)))
 
 func _disegna_tavolo() -> void:
 	if m == null:
@@ -723,12 +715,13 @@ func _disegna_tavolo() -> void:
 	var n := m.g.size()
 	var gr := _griglia(n)
 	var area := Rect2(mg, alto + 4, W - 2 * mg, H - alto - basso - 28)
-	var gap := 12.0
+	var gap := 10.0
 	var pw := (area.size.x - (gr.x - 1) * gap) / gr.x
-	var ph := (area.size.y - (gr.y - 1) * gap) / gr.y
+	var ph := minf((area.size.y - (gr.y - 1) * gap) / gr.y, 250.0)
 	r_pannelli = []
 	for p in n:
-		var r := Rect2(area.position.x + (p % gr.x) * (pw + gap), area.position.y + (p / gr.x) * (ph + gap), pw, ph)
+		var libero := area.size.y - (gr.y * ph + (gr.y - 1) * gap)
+		var r := Rect2(area.position.x + (p % gr.x) * (pw + gap), area.position.y + libero / 2.0 + (p / gr.x) * (ph + gap), pw, ph)
 		r_pannelli.append(r)
 		_pannello(p, r)
 	_disegna_volo()
@@ -750,25 +743,21 @@ func _pannello(p: int, r: Rect2) -> void:
 		fondo = Color("dff1ee")
 	if tocca:
 		fondo = Color("fff3b8")
-	_box(r, fondo, GIALLO if tocca else BLU, 9 if tocca else 4, 22, true)
+	_box(r, fondo, GIALLO if tocca else BLU, 8 if tocca else 4, 20, true)
 	if tocca:
 		draw_rect(r.grow(3), Color(ROSSO, 0.5 + 0.5 * sin(_ora() * 6.0)), false, 4.0)
-	# bersaglio di un'azione scelto sullo schermo
 	var bersaglio: bool = _locale_atteso() and a.tipo == "bersaglio" and a.dati.posti.has(p)
-	# intestazione
-	var hi := clampf(r.size.y * 0.24, 70.0, 104.0)
-	var stretto := r.size.x < 520.0
-	var rg := hi * (0.36 if stretto else 0.42)
-	_avatar_giocatore(Vector2(r.position.x + rg + 14, r.position.y + hi / 2.0 + 6), rg, p)
-	var tx := r.position.x + rg * 2 + 26
-	# il totale: nei pannelli stretti occupa solo la prima riga, così nome e stato restano leggibili
-	var px_tot := int(hi * (0.5 if stretto else 0.78))
-	var wt := f_inline.get_string_size(str(x.totale), HORIZONTAL_ALIGNMENT_LEFT, -1, px_tot).x + 6.0
-	var rtot := Rect2(r.end.x - wt - 12, r.position.y + 8, wt, (hi * 0.5) if stretto else (hi - 4))
-	_scritta(rtot, str(x.totale), f_inline, px_tot, BLU, HORIZONTAL_ALIGNMENT_RIGHT)
-	var wn := rtot.position.x - tx - 8
-	_scritta(Rect2(tx, r.position.y + 6, wn, hi * 0.5), x.nome, f_titolo, int(hi * 0.36), BLU)
-	# riga sotto il nome: punti del round e stato
+	var h := r.size.y
+	var cy := r.get_center().y
+	# ---- a sinistra: ritratto, nome, stato e punti del round
+	var rg := minf(h * 0.38, 70.0)
+	_avatar_giocatore(Vector2(r.position.x + rg + 16, cy), rg, p)
+	var tx := r.position.x + rg * 2 + 30
+	var wn := clampf(r.size.x * 0.17, 235.0, 330.0)
+	var hn := minf(h * 0.36, 52.0)      # altezza della riga del nome
+	var hs := minf(h * 0.3, 42.0)       # altezza della riga dello stato
+	var y0 := cy - (hn + hs + 6) / 2.0
+	_scritta(Rect2(tx, y0, wn, hn), x.nome, f_titolo, int(hn * 0.72), BLU)
 	var pr := m.punti_round(p)
 	var stato_txt := "in gioco"
 	var stato_col := VERDE
@@ -781,32 +770,42 @@ func _pannello(p: int, r: Rect2) -> void:
 	elif fermo:
 		stato_txt = "FERMO"
 		stato_col = Color("2a6fdb")
-	var w2 := (r.end.x - 12 - tx) if stretto else wn
-	var rs := Rect2(tx, r.position.y + hi * 0.54, minf(w2 * 0.52, 170.0), hi * 0.4)
+	var rs := Rect2(tx, y0 + hn + 6, wn * 0.52, hs)
 	_box(rs, stato_col, BLU, 2, 10)
-	_scritta(rs.grow_individual(-6, 0, -6, 0), stato_txt, f_titolo, int(hi * 0.24), BLU if x.flip7 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_scritta(rs.grow_individual(-6, 0, -6, 0), stato_txt, f_titolo, int(hs * 0.56), BLU if x.flip7 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	var segno := "+" if pr >= 0 else ""
-	_scritta(Rect2(rs.end.x + 10, rs.position.y, w2 - rs.size.x - 10, rs.size.y), "round %s%d" % [segno, pr], f_testo, int(hi * 0.34), ROSSO if sballato else BLU)
+	_scritta(Rect2(rs.end.x + 10, rs.position.y, wn - rs.size.x - 10, hs), "round %s%d" % [segno, pr], f_testo, int(hs * 0.8), ROSSO if sballato else BLU)
 	if p == m.mazziere:
-		var rm := Rect2(r.get_center().x - 80, r.end.y - 20, 160, 26)
+		var rm := Rect2(r.position.x + 16 + rg - 62, r.end.y - 22, 124, 22)
 		_box(rm, BLU, GIALLO, 2, 8)
-		_scritta(rm, "MAZZIERE", f_titolo, 16, GIALLO, HORIZONTAL_ALIGNMENT_CENTER)
-	# barra verso il traguardo
-	var rbar := Rect2(r.position.x + 14, r.position.y + hi + 10, r.size.x - 28, 10)
+		_scritta(rm, "MAZZIERE", f_titolo, 14, GIALLO, HORIZONTAL_ALIGNMENT_CENTER)
+	# ---- a destra: il punteggio totale, con la barra verso il traguardo
+	var wt := clampf(h * 1.25, 130.0, 220.0)
+	var rtot := Rect2(r.end.x - wt - 16, r.position.y + 6, wt, h - 26)
+	_scritta(rtot, str(x.totale), f_inline, int(minf(h * 0.62, 104.0)), BLU, HORIZONTAL_ALIGNMENT_RIGHT)
+	var rbar := Rect2(rtot.position.x, r.end.y - 20, wt, 8)
 	draw_rect(rbar, Color(BLU, 0.18))
 	draw_rect(Rect2(rbar.position, Vector2(rbar.size.x * clampf(float(x.totale) / float(m.cfg.traguardo), 0.0, 1.0), rbar.size.y)), Color(COLORI[p % COLORI.size()]))
-	# carte
-	var hb := 0.0
+	# ---- in mezzo: la fila di carte (e i pulsanti del turno per chi gioca su questo schermo)
+	var x_carte := tx + wn + 14
+	var fine := rtot.position.x - 14
 	if locale and a.tipo == "turno":
-		hb = clampf(r.size.y * 0.17, 54.0, 76.0)
-	var rc := Rect2(r.position.x + 14, rbar.end.y + 10, r.size.x - 28, r.end.y - rbar.end.y - 22 - hb - (8 if hb > 0 else 0))
+		var wb := clampf(r.size.x * 0.16, 190.0, 300.0)
+		var puo: bool = a.dati.scelte.has("sto")
+		var rb := Rect2(fine - wb, r.position.y + 12, wb, h - 24)
+		var hb := (rb.size.y - 8) / 2.0 if puo else rb.size.y
+		_bottone(Rect2(rb.position, Vector2(wb, hb)), "PESCA", func(): _rispondi_locale("pesca"), ROSSO, int(minf(hb * 0.5, 40.0)))
+		if puo:
+			_bottone(Rect2(rb.position.x, rb.position.y + hb + 8, wb, hb), "MI FERMO: %d" % pr, func(): _rispondi_locale("sto"), VERDE, int(minf(hb * 0.5, 40.0)))
+		fine = rb.position.x - 14
+	var rc := Rect2(x_carte, r.position.y + 10, fine - x_carte, h - 20)
 	var carte: Array = []
 	carte.append_array(x.linea)
 	carte.append_array(x.mod)
 	if x.seconda:
 		carte.append("seconda")
 	if not carte.is_empty():
-		var lay := _disponi(rc, carte.size())
+		var lay := _disponi(rc, carte.size(), x.linea.size())
 		var scelte: Array = a.dati.scelte if (not a.is_empty() and a.tipo == "carta" and _locale_atteso()) else []
 		var usate := {}
 		for i in carte.size():
@@ -822,20 +821,12 @@ func _pannello(p: int, r: Rect2) -> void:
 				var scelta := idx
 				_zona(rr, func(): _rispondi_locale(scelta))
 	else:
-		_scritta(rc, "nessuna carta", f_medio, 30, Color(BLU, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
-	# pulsanti del turno per chi gioca su questo schermo (il mazzo in alto vale come PESCA)
-	if hb > 0:
-		var ry := r.end.y - hb - 12
-		var puo: bool = a.dati.scelte.has("sto")
-		var wbt := (r.size.x - 28 - 12) / 2.0
-		_bottone(Rect2(r.position.x + 14, ry, wbt if puo else r.size.x - 28, hb), "PESCA", func(): _rispondi_locale("pesca"), ROSSO, int(hb * 0.5))
-		if puo:
-			_bottone(Rect2(r.position.x + 26 + wbt, ry, wbt, hb), "MI FERMO: %d" % pr, func(): _rispondi_locale("sto"), VERDE, int(hb * 0.5))
+		_scritta(rc, "nessuna carta", f_medio, int(minf(30.0, h * 0.3)), Color(BLU, 0.3))
 	if bersaglio:
 		draw_rect(r.grow(2), Color(ROSSO, 0.55 + 0.45 * sin(_ora() * 7.0)), false, 9.0)
-		var re := Rect2(r.position.x + r.size.x * 0.2, r.end.y - 62, r.size.x * 0.6, 50)
+		var re := Rect2(rc.end.x - 260, cy - minf(h * 0.3, 30.0), 250, minf(h * 0.6, 60.0))
 		_box(re, ROSSO, BLU, 3, 12)
-		_scritta(re, "TOCCA QUI", f_titolo, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_scritta(re, "TOCCA QUI", f_titolo, int(re.size.y * 0.5), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		_zona(r, func(): _rispondi_locale(p))
 	# striscia temporanea (SBALLATO!, SALVO!)
 	if strisce.has(p):
@@ -843,33 +834,26 @@ func _pannello(p: int, r: Rect2) -> void:
 		if _ora() > float(s.fino):
 			strisce.erase(p)
 		else:
-			var rr2 := Rect2(r.position.x - 6, r.position.y + r.size.y * 0.42, r.size.x + 12, r.size.y * 0.26)
-			_box(rr2, s.col, BLU, 5, 8, true)
-			_scritta(rr2.grow_individual(-20, 0, -20, 0), s.txt, f_inline, int(rr2.size.y * 0.75), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			var rr2 := Rect2(rc.position.x, r.position.y + h * 0.18, rc.size.x, h * 0.64)
+			_box(rr2, s.col, BLU, 5, 10, true)
+			_scritta(rr2.grow_individual(-20, 0, -20, 0), s.txt, f_inline, int(rr2.size.y * 0.72), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 
-## Dispone n carte in un rettangolo senza sovrapporle: sceglie le righe che danno le carte più grandi
-func _disponi(r: Rect2, n: int) -> Array:
+## Dispone n carte su una sola fila, da sinistra, senza sovrapporle: se non ci stanno si rimpiccioliscono.
+## Dopo i numeri (i primi `numeri`) c'è un piccolo stacco prima di modificatori e Seconda Occasione.
+func _disponi(r: Rect2, n: int, numeri := -1) -> Array:
 	var prop := 0.7
 	var gap := 8.0
-	var meglio_h := 0.0
-	var righe_ok := 1
-	for righe in range(1, 5):
-		var per_riga := int(ceil(float(n) / righe))
-		var h := minf((r.size.y - (righe - 1) * gap) / righe, ((r.size.x - (per_riga - 1) * gap) / per_riga) / prop)
-		if h > meglio_h:
-			meglio_h = h
-			righe_ok = righe
-	var h := minf(meglio_h, 330.0)
+	var stacco := 22.0 if (numeri > 0 and numeri < n) else 0.0
+	var h := minf(r.size.y, (r.size.x - (n - 1) * gap - stacco) / n / prop)
 	var w := h * prop
-	var per_riga := int(ceil(float(n) / righe_ok))
 	var out: Array = []
-	var alto_tot := righe_ok * h + (righe_ok - 1) * gap
-	var y0 := r.position.y + (r.size.y - alto_tot) / 2.0
+	var y := r.position.y + (r.size.y - h) / 2.0
+	var x := r.position.x
 	for i in n:
-		var riga := i / per_riga
-		var in_riga := mini(per_riga, n - riga * per_riga)
-		var x0 := r.position.x + (r.size.x - (in_riga * w + (in_riga - 1) * gap)) / 2.0
-		out.append(Rect2(x0 + (i % per_riga) * (w + gap), y0 + riga * (h + gap), w, h))
+		if i == numeri and stacco > 0:
+			x += stacco
+		out.append(Rect2(x, y, w, h))
+		x += w + gap
 	return out
 
 func _disegna_volo() -> void:
