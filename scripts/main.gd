@@ -59,6 +59,10 @@ var volo := {}                    ## carta che vola dal mazzo a un giocatore
 var centro := {}                  ## carta/scritta grande al centro
 var umori := {}                   ## giocatore -> {e, fino}: espressione del momento
 var tex_ritratti := {}
+var facce := {}                   ## giocatore -> {e, prima, t0}: per animare il cambio di espressione
+var salti: Array = []             ## ritratti che in questo momento "saltano fuori", disegnati sopra a tutto
+var raccogli_salti := false
+const DURATA_SALTO := 1.7
 var strisce := {}                 ## posto -> {txt, col, fino}
 var sovra := {}                   ## riepilogo di fine round / finale
 var sovra_attesa := false
@@ -278,6 +282,7 @@ func _parti() -> void:
 	sovra = {}
 	strisce = {}
 	umori = {}
+	facce = {}
 	centro = {}
 	volo = {}
 	m.ritmo = _ritmo
@@ -600,8 +605,60 @@ func _avatar_giocatore(c: Vector2, raggio: float, p: int) -> void:
 	if posti.has(s):
 		t = posti[s].tex
 	elif x.tipo == "ia" and str(x.get("ritratto", "")) != "":
-		t = _ritratto(x.ritratto, _espressione(p))
+		var e := _espressione(p)
+		if not facce.has(p):
+			facce[p] = {"e": e, "prima": e, "t0": -100.0}
+		elif int(facce[p].e) != e:
+			facce[p] = {"e": e, "prima": int(facce[p].e), "t0": _ora()}
+		t = _ritratto(x.ritratto, e)
+		var k := (_ora() - float(facce[p].t0)) / DURATA_SALTO
+		if raccogli_salti and k < 1.0:
+			# cambio di espressione: la faccia nuova salta fuori ingrandita e poi torna al suo posto
+			_avatar(c, raggio, x.nome, Color(COLORI[p % COLORI.size()]), _ritratto(x.ritratto, int(facce[p].prima)), true)
+			salti.append({"c": c, "r": raggio, "k": k, "prima": _ritratto(x.ritratto, int(facce[p].prima)), "dopo": t, "e": e})
+			return
 	_avatar(c, raggio, x.nome, Color(COLORI[p % COLORI.size()]), t, x.tipo == "ia")
+
+## Le facce che stanno cambiando espressione: si gonfiano con un rimbalzo, sfumano dalla vecchia alla nuova
+## (quelle arrabbiate tremano, quelle allegre dondolano) e si sgonfiano tornando al loro posto
+func _disegna_salti() -> void:
+	for f in salti:
+		var k: float = f.k
+		var scala := 1.0
+		if k < 0.18:
+			scala = 1.0 + 1.25 * ease(k / 0.18, 0.4)
+		elif k < 0.72:
+			scala = 2.25 + 0.08 * sin((k - 0.18) * 40.0) * (1.0 - (k - 0.18) / 0.54)
+		else:
+			scala = 1.0 + 1.25 * (1.0 - ease((k - 0.72) / 0.28, 2.0))
+		var rr: float = float(f.r) * scala
+		var c: Vector2 = f.c
+		# non esce dallo schermo
+		c.x = clampf(c.x, rr + 8.0, size.x - rr - 8.0)
+		c.y = clampf(c.y, rr + 8.0, size.y - rr - 8.0)
+		var vivo := clampf((k - 0.1) / 0.6, 0.0, 1.0) * (1.0 - clampf((k - 0.72) / 0.28, 0.0, 1.0))
+		var angolo := 0.0
+		match int(f.e):
+			ARRABBIATO:
+				c += Vector2(sin(_ora() * 70.0), cos(_ora() * 57.0)) * 5.0 * vivo
+			ALLEGRO:
+				angolo = sin(_ora() * 11.0) * 0.12 * vivo
+			TRISTE:
+				c.y += 6.0 * vivo
+			SORPRESO:
+				c.y -= absf(sin(_ora() * 16.0)) * 10.0 * vivo
+		draw_circle(c + Vector2(0, 8), rr + 7.0, Color(0, 0, 0, 0.25))
+		draw_circle(c, rr + 7.0, BLU)
+		draw_circle(c, rr + 2.0, GIALLO)
+		draw_circle(c, rr, CARTA)
+		draw_set_transform(c, angolo, Vector2.ONE)
+		var q := Rect2(-rr, -rr, rr * 2.0, rr * 2.0)
+		var misto := clampf(k / 0.16, 0.0, 1.0)
+		if misto < 1.0 and f.prima:
+			draw_texture_rect(f.prima, q, false, Color(1, 1, 1, 1.0 - misto))
+		if f.dopo:
+			draw_texture_rect(f.dopo, q, false, Color(1, 1, 1, misto))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _qr(r: Rect2) -> void:
 	_box(r, Color.WHITE, BLU, 5, 12)
@@ -853,6 +910,8 @@ func _disegna_tavolo() -> void:
 		else:
 			ora.position = ora.position.lerp(meta.position, passo)
 		r_pannelli[p] = ora
+	salti = []
+	raccogli_salti = true
 	# prima le schede ferme, poi quelle in movimento (passano sopra)
 	for giro in 2:
 		for k in n:
@@ -860,6 +919,8 @@ func _disegna_tavolo() -> void:
 			var fermo_li: bool = r_pannelli[p].position.distance_to(Rect2(area.position.x + ((n - 1 - k) / gr.y) * (pw + gap), area.position.y + libero / 2.0 + ((n - 1 - k) % gr.y) * (ph + gap), pw, ph).position) < 2.0
 			if fermo_li == (giro == 0):
 				_pannello(p, r_pannelli[p])
+	raccogli_salti = false
+	_disegna_salti()
 	_disegna_volo()
 	_disegna_centro()
 	if not sovra.is_empty():
@@ -886,7 +947,7 @@ func _pannello(p: int, r: Rect2) -> void:
 	var h := r.size.y
 	var cy := r.get_center().y
 	# ---- a sinistra il ritratto; sopra le carte una sola riga con nome, stato e punti del round
-	var rg := minf(h * 0.43, 86.0)
+	var rg := minf(h * 0.5 + 5.0, 140.0)    # il ritratto è grande quanto la riga, e sporge un po'
 	_avatar_giocatore(Vector2(r.position.x + rg + 14, cy), rg, p)
 	var tx := r.position.x + rg * 2 + 28
 	var hh := clampf(h * 0.24, 24.0, 42.0)
