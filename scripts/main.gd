@@ -14,6 +14,20 @@ const GRIGIO := Color("8d8676")
 const COLORI := ["e5412d", "3fb8c4", "2f9e57", "8e44ad", "f08a1c", "2a6fdb", "d63384", "6b7a12", "a0522d", "1f9c9c"]
 const NOMI_IA := ["Madame Fortuna", "Capitan Rischio", "Donna Prudenza", "Mister Sette", "Lady Azzardo", "Barone Sballo", "Miss Dodici", "Conte Zero", "Zia Cautela", "Il Gran Bluff"]
 const STILI_IA := ["normale", "temerario", "prudente", "normale", "temerario", "temerario", "normale", "prudente", "prudente", "normale"]
+## Il carattere di ogni IA: soglia (sopra 1 = prudente: vuole un guadagno atteso più alto per pescare), tetto (rischio di sballare
+## oltre il quale si ferma comunque), cattiveria (quanto mira a chi è in testa), caos (quanto sceglie a capriccio), sette (insegue il Flip 7)
+const CARATTERI := [
+	{"soglia": 0.98, "tetto": 0.45, "cattiveria": 1.0, "caos": 0.0, "sette": false},   # Madame Fortuna: equilibrata
+	{"soglia": 0.86, "tetto": 0.60, "cattiveria": 0.8, "caos": 2.0, "sette": true},    # Capitan Rischio: non si ferma quasi mai
+	{"soglia": 1.08, "tetto": 0.24, "cattiveria": 0.6, "caos": 0.0, "sette": false},   # Donna Prudenza: incassa presto
+	{"soglia": 0.97, "tetto": 0.45, "cattiveria": 1.0, "caos": 0.0, "sette": true},    # Mister Sette: se è vicino al Flip 7 ci prova
+	{"soglia": 0.90, "tetto": 0.52, "cattiveria": 1.2, "caos": 3.0, "sette": false},   # Lady Azzardo: rischia e punge
+	{"soglia": 0.84, "tetto": 0.60, "cattiveria": 2.0, "caos": 0.0, "sette": false},   # Barone Sballo: spericolato e cattivo con il primo
+	{"soglia": 1.00, "tetto": 0.38, "cattiveria": 1.4, "caos": 0.0, "sette": false},   # Miss Dodici: calcolatrice
+	{"soglia": 1.03, "tetto": 0.30, "cattiveria": 1.6, "caos": 0.0, "sette": false},   # Conte Zero: cauto ma vendicativo
+	{"soglia": 1.14, "tetto": 0.18, "cattiveria": 0.3, "caos": 0.0, "sette": false},   # Zia Cautela: la più prudente, buona con tutti
+	{"soglia": 0.94, "tetto": 0.48, "cattiveria": 1.0, "caos": 8.0, "sette": false},   # Il Gran Bluff: imprevedibile
+]
 const MAX_GIOCATORI := 10
 
 var f_titolo: Font
@@ -219,7 +233,7 @@ func _giocatori_iniziali() -> Array:
 			gg.append({"nome": "Giocatore %d" % (i + 1), "tipo": "umano", "locale": true, "posto": -1})
 	var k := 0
 	while gg.size() < int(opz.tavolo) and gg.size() < MAX_GIOCATORI:
-		gg.append({"nome": NOMI_IA[k % NOMI_IA.size()], "tipo": "ia", "stile": STILI_IA[k % STILI_IA.size()], "posto": -1})
+		gg.append({"nome": NOMI_IA[k % NOMI_IA.size()], "tipo": "ia", "stile": STILI_IA[k % STILI_IA.size()], "car": CARATTERI[k % CARATTERI.size()], "posto": -1})
 		k += 1
 	return gg
 
@@ -718,12 +732,38 @@ func _disegna_tavolo() -> void:
 	var gap := 10.0
 	var pw := (area.size.x - (gr.x - 1) * gap) / gr.x
 	var ph := minf((area.size.y - (gr.y - 1) * gap) / gr.y, 250.0)
-	r_pannelli = []
+	# in alto chi ha più punti (totale più round in corso); le schede scivolano al nuovo posto
+	var chiuso: bool = m.fase == "fine_round" or m.fase == "fine"
+	var ordine: Array = range(n)
+	var vivi: Array = []
 	for p in n:
-		var libero := area.size.y - (gr.y * ph + (gr.y - 1) * gap)
-		var r := Rect2(area.position.x + (p % gr.x) * (pw + gap), area.position.y + libero / 2.0 + (p / gr.x) * (ph + gap), pw, ph)
-		r_pannelli.append(r)
-		_pannello(p, r)
+		vivi.append(int(m.g[p].totale) + (0 if chiuso else m.punti_round(p)))
+	ordine.sort_custom(func(a1, b1): return vivi[a1] > vivi[b1] if vivi[a1] != vivi[b1] else a1 < b1)
+	var libero := area.size.y - (gr.y * ph + (gr.y - 1) * gap)
+	if r_pannelli.size() != n:
+		r_pannelli.resize(n)
+		for p in n:
+			r_pannelli[p] = Rect2()
+	var passo := clampf(get_process_delta_time() * 7.0, 0.0, 1.0)
+	for k in n:
+		var p: int = ordine[k]
+		# due colonne: si riempie prima la colonna di sinistra, dall'alto
+		var col := k / gr.y
+		var riga := k % gr.y
+		var meta := Rect2(area.position.x + col * (pw + gap), area.position.y + libero / 2.0 + riga * (ph + gap), pw, ph)
+		var ora: Rect2 = r_pannelli[p]
+		if ora.size.x < 1.0 or absf(ora.size.x - pw) > 1.0 or absf(ora.size.y - ph) > 1.0:
+			ora = meta
+		else:
+			ora.position = ora.position.lerp(meta.position, passo)
+		r_pannelli[p] = ora
+	# prima le schede ferme, poi quelle in movimento (passano sopra)
+	for giro in 2:
+		for k in n:
+			var p: int = ordine[n - 1 - k]
+			var fermo_li: bool = r_pannelli[p].position.distance_to(Rect2(area.position.x + ((n - 1 - k) / gr.y) * (pw + gap), area.position.y + libero / 2.0 + ((n - 1 - k) % gr.y) * (ph + gap), pw, ph).position) < 2.0
+			if fermo_li == (giro == 0):
+				_pannello(p, r_pannelli[p])
 	_disegna_volo()
 	_disegna_centro()
 	if not sovra.is_empty():
@@ -749,16 +789,15 @@ func _pannello(p: int, r: Rect2) -> void:
 	var bersaglio: bool = _locale_atteso() and a.tipo == "bersaglio" and a.dati.posti.has(p)
 	var h := r.size.y
 	var cy := r.get_center().y
-	# ---- a sinistra: ritratto, nome, stato e punti del round
-	var rg := minf(h * 0.38, 70.0)
-	_avatar_giocatore(Vector2(r.position.x + rg + 16, cy), rg, p)
-	var tx := r.position.x + rg * 2 + 30
-	var wn := clampf(r.size.x * 0.17, 235.0, 330.0)
-	var hn := minf(h * 0.36, 52.0)      # altezza della riga del nome
-	var hs := minf(h * 0.3, 42.0)       # altezza della riga dello stato
-	var y0 := cy - (hn + hs + 6) / 2.0
-	_scritta(Rect2(tx, y0, wn, hn), x.nome, f_titolo, int(hn * 0.72), BLU)
+	# ---- a sinistra il ritratto; sopra le carte una sola riga con nome, stato e punti del round
+	var rg := minf(h * 0.43, 86.0)
+	_avatar_giocatore(Vector2(r.position.x + rg + 14, cy), rg, p)
+	var tx := r.position.x + rg * 2 + 28
+	var hh := clampf(h * 0.24, 24.0, 42.0)
+	var y0 := r.position.y + 7
 	var pr := m.punti_round(p)
+	var chiuso: bool = m.fase == "fine_round" or m.fase == "fine"   # il round è già stato sommato al totale
+	var vivo: int = int(x.totale) + (0 if chiuso else pr)
 	var stato_txt := "in gioco"
 	var stato_col := VERDE
 	if x.flip7:
@@ -770,25 +809,30 @@ func _pannello(p: int, r: Rect2) -> void:
 	elif fermo:
 		stato_txt = "FERMO"
 		stato_col = Color("2a6fdb")
-	var rs := Rect2(tx, y0 + hn + 6, wn * 0.52, hs)
-	_box(rs, stato_col, BLU, 2, 10)
-	_scritta(rs.grow_individual(-6, 0, -6, 0), stato_txt, f_titolo, int(hs * 0.56), BLU if x.flip7 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	var segno := "+" if pr >= 0 else ""
-	_scritta(Rect2(rs.end.x + 10, rs.position.y, wn - rs.size.x - 10, hs), "round %s%d" % [segno, pr], f_testo, int(hs * 0.8), ROSSO if sballato else BLU)
-	if p == m.mazziere:
-		var rm := Rect2(r.position.x + 16 + rg - 62, r.end.y - 22, 124, 22)
-		_box(rm, BLU, GIALLO, 2, 8)
-		_scritta(rm, "MAZZIERE", f_titolo, 14, GIALLO, HORIZONTAL_ALIGNMENT_CENTER)
-	# ---- a destra: il punteggio totale, con la barra verso il traguardo
-	var wt := clampf(h * 1.25, 130.0, 220.0)
+	# ---- a destra: il punteggio (totale più il round in corso), con la barra verso il traguardo
+	var wt := clampf(h * 1.25, 130.0, 230.0)
 	var rtot := Rect2(r.end.x - wt - 16, r.position.y + 6, wt, h - 26)
-	_scritta(rtot, str(x.totale), f_inline, int(minf(h * 0.62, 104.0)), BLU, HORIZONTAL_ALIGNMENT_RIGHT)
+	_scritta(rtot, str(vivo), f_inline, int(minf(h * 0.62, 110.0)), BLU, HORIZONTAL_ALIGNMENT_RIGHT)
 	var rbar := Rect2(rtot.position.x, r.end.y - 20, wt, 8)
 	draw_rect(rbar, Color(BLU, 0.18))
-	draw_rect(Rect2(rbar.position, Vector2(rbar.size.x * clampf(float(x.totale) / float(m.cfg.traguardo), 0.0, 1.0), rbar.size.y)), Color(COLORI[p % COLORI.size()]))
-	# ---- in mezzo: la fila di carte (e i pulsanti del turno per chi gioca su questo schermo)
-	var x_carte := tx + wn + 14
+	draw_rect(Rect2(rbar.position, Vector2(rbar.size.x * clampf(float(vivo) / float(m.cfg.traguardo), 0.0, 1.0), rbar.size.y)), Color(COLORI[p % COLORI.size()]))
 	var fine := rtot.position.x - 14
+	# la riga del nome
+	var px_n := int(hh * 0.78)
+	var wn := minf(f_titolo.get_string_size(x.nome, HORIZONTAL_ALIGNMENT_LEFT, -1, px_n).x + 4.0, (fine - tx) * 0.45)
+	_scritta(Rect2(tx, y0, wn, hh), x.nome, f_titolo, px_n, BLU)
+	var rs := Rect2(tx + wn + 14, y0 + 2, hh * 3.6, hh - 4)
+	_box(rs, stato_col, BLU, 2, 8)
+	_scritta(rs.grow_individual(-6, 0, -6, 0), stato_txt, f_titolo, int(hh * 0.5), BLU if x.flip7 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var segno := "+" if pr >= 0 else ""
+	var txt_r := "round %s%d" % [segno, pr] + ("   -   totale prima %d" % int(x.totale) if not chiuso and pr != 0 and r.size.x > 1200.0 else "")
+	_scritta(Rect2(rs.end.x + 14, y0, maxf(fine - rs.end.x - 20, 10.0), hh), txt_r, f_testo, int(hh * 0.82), ROSSO if sballato else BLU)
+	if p == m.mazziere:
+		var rm := Rect2(r.position.x + 14 + rg - 62, r.end.y - 22, 124, 22)
+		_box(rm, BLU, GIALLO, 2, 8)
+		_scritta(rm, "MAZZIERE", f_titolo, 14, GIALLO, HORIZONTAL_ALIGNMENT_CENTER)
+	# ---- sotto: la fila di carte (e i pulsanti del turno per chi gioca su questo schermo)
+	var x_carte := tx
 	if locale and a.tipo == "turno":
 		var wb := clampf(r.size.x * 0.16, 190.0, 300.0)
 		var puo: bool = a.dati.scelte.has("sto")
@@ -798,7 +842,7 @@ func _pannello(p: int, r: Rect2) -> void:
 		if puo:
 			_bottone(Rect2(rb.position.x, rb.position.y + hb + 8, wb, hb), "MI FERMO: %d" % pr, func(): _rispondi_locale("sto"), VERDE, int(minf(hb * 0.5, 40.0)))
 		fine = rb.position.x - 14
-	var rc := Rect2(x_carte, r.position.y + 10, fine - x_carte, h - 20)
+	var rc := Rect2(x_carte, y0 + hh + 6, fine - x_carte, r.end.y - 9 - (y0 + hh + 6))
 	var carte: Array = []
 	carte.append_array(x.linea)
 	carte.append_array(x.mod)
@@ -960,7 +1004,7 @@ func _rivincita() -> void:
 	m.fermato = true
 	var gg: Array = []
 	for x in vecchi:
-		gg.append({"nome": x.nome, "tipo": x.tipo, "uid": x.uid, "stile": x.stile, "locale": x.get("locale", false), "posto": int(x.get("posto", -1))})
+		gg.append({"nome": x.nome, "tipo": x.tipo, "uid": x.uid, "stile": x.stile, "car": x.get("car", {}), "locale": x.get("locale", false), "posto": int(x.get("posto", -1))})
 	m = Motore.new()
 	m.rng.randomize()
 	m.nuova_partita(gg, opz)

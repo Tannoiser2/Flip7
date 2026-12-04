@@ -81,7 +81,15 @@ static func _turno(m: Motore, p: int, dati: Dictionary) -> String:
 		return "pesca"
 	if mio >= traguardo and mio > altri and not m.veng():
 		return "sto"
-	var soglia: float = STILI.get(me.get("stile", "normale"), 0.98)
+	var car: Dictionary = me.get("car", {})
+	var soglia: float = float(car.get("soglia", STILI.get(me.get("stile", "normale"), 0.98)))
+	var r := rischio(m, p)
+	# chi insegue il Flip 7 ci prova quando gli mancano una o due carte
+	if bool(car.get("sette", false)) and me.linea.size() >= 5 and r < 0.6:
+		return "pesca"
+	# oltre il proprio tetto di rischio ci si ferma comunque (se si ha qualcosa da incassare)
+	if r > float(car.get("tetto", 1.0)) and ora > 0:
+		return "sto"
 	if atteso(m, p) > ora * soglia + 0.01:
 		return "pesca"
 	return "sto"
@@ -104,9 +112,16 @@ static func _bersaglio(m: Motore, p: int, dati: Dictionary) -> int:
 static func _utile_bersaglio(m: Motore, p: int, q: int, carta: String) -> float:
 	var x: Dictionary = m.g[q]
 	var punti := float(m.punti_round(q)) if x.stato != "sballato" else 0.0
-	var forza := float(x.totale) / maxf(50.0, float(m.cfg.traguardo))   # chi è avanti è il bersaglio migliore
-	var r := rischio(m, q)
-	var mio := q == p
+	var car: Dictionary = m.g[p].get("car", {})
+	# chi è avanti è il bersaglio migliore: quanto conta dipende dalla cattiveria del personaggio
+	var forza := float(x.totale) / maxf(50.0, float(m.cfg.traguardo)) * float(car.get("cattiveria", 1.0))
+	var capriccio := m.rng.randf() * float(car.get("caos", 0.0))
+	return _utile_netto(m, p, q, carta, x, punti, forza, r_di(m, q), q == p) + capriccio
+
+static func r_di(m: Motore, q: int) -> float:
+	return rischio(m, q)
+
+static func _utile_netto(m: Motore, p: int, q: int, carta: String, x: Dictionary, punti: float, forza: float, r: float, mio: bool) -> float:
 	match carta:
 		"freeze":
 			if mio:

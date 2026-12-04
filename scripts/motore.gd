@@ -36,7 +36,7 @@ func nuova_partita(giocatori: Array, config: Dictionary) -> void:
 		"traguardo": int(config.get("traguardo", 200))}
 	g = []
 	for x in giocatori:
-		g.append({"nome": x.get("nome", "?"), "tipo": x.get("tipo", "ia"), "uid": x.get("uid", ""), "stile": x.get("stile", "normale"),
+		g.append({"nome": x.get("nome", "?"), "tipo": x.get("tipo", "ia"), "uid": x.get("uid", ""), "stile": x.get("stile", "normale"), "car": x.get("car", {}),
 			"locale": bool(x.get("locale", false)), "totale": 0, "ultimo": 0, "linea": [], "mod": [], "seconda": false, "stato": "attivo", "flip7": false,
 			"dona": false, "malus": 0})
 	mazzo = Regole.mazzo(cfg.variante)

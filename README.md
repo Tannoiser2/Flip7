@@ -9,7 +9,8 @@ in compagnia:
   nome, si fa un **selfie** ed è al tavolo: pesca toccando il mazzo, si ferma, sceglie i bersagli delle azioni;
 - il telefono ha anche la scheda **Probabilità**: rischio di sballare alla prossima carta, punti medi se si pesca,
   consiglio e conto dei numeri rimasti nel mazzo;
-- i posti non occupati li gioca l'**IA** (prudente, normale o temeraria: conta le carte anche lei);
+- i posti non occupati li gioca l'**IA**: dieci personaggi, ognuno con il suo carattere (da Zia Cautela, che incassa
+  presto, a Capitan Rischio, che non si ferma quasi mai); contano le carte anche loro. `tests/stili.gd` misura come giocano;
 - chi è lontano entra con lo stesso indirizzo e codice: sul telefono c'è la scheda **Tavolo** con le carte di tutti.
 
 Si gioca qui: **https://tannoiser2.github.io/Flip7/** (sul tabellone: *Apri il tavolo*).
