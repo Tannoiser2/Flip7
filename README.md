@@ -73,6 +73,9 @@ sceglie fra +15 a sé e -15 a un altro.
   `flip7/rooms/<CODICE>` con `game` (lo stato pubblico, scritto solo dal tabellone), `seats/<n>` (`uid`, `name`, `foto`:
   il selfie rimpicciolito a 160 pixel) e `acts` (le scelte dei telefoni). La partita in corso è salvata in
   `flip7/salvataggi/<uid>`: se il tabellone si ricarica, nella sala d'attesa compare **Riprendi la partita**.
+- I ritratti delle IA (cinque espressioni per personaggio: sereno, allegro, arrabbiato, sconfortato, sorpreso) sono
+  generati con Kling AI come fogli da cinque facce (`materiale/ritratti`, con i prompt) e ritagliati con
+  `tools/ritaglia_ritratti.py`; la faccia cambia secondo quello che succede al giocatore.
 - Le carte sono quelle del modulo di Tabletop Simulator, ritagliate in `assets/carte` e `web/img/carte`.
 
 ## Prove

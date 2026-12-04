@@ -28,6 +28,14 @@ const CARATTERI := [
 	{"soglia": 1.14, "tetto": 0.18, "cattiveria": 0.3, "caos": 0.0, "sette": false},   # Zia Cautela: la più prudente, buona con tutti
 	{"soglia": 0.94, "tetto": 0.48, "cattiveria": 1.0, "caos": 8.0, "sette": false},   # Il Gran Bluff: imprevedibile
 ]
+## I ritratti delle IA (assets/ritratti/<chiave>_<espressione>.webp), nello stesso ordine dei nomi.
+## Espressioni: 0 sereno, 1 allegro, 2 arrabbiato, 3 sconfortato, 4 sorpreso
+const RITRATTI := ["fortuna", "rischio", "prudenza", "sette", "azzardo", "sballo", "dodici", "zero", "cautela", "bluff"]
+const SERENO := 0
+const ALLEGRO := 1
+const ARRABBIATO := 2
+const TRISTE := 3
+const SORPRESO := 4
 const MAX_GIOCATORI := 10
 
 var f_titolo: Font
@@ -49,6 +57,8 @@ var errore := ""
 # animazioni
 var volo := {}                    ## carta che vola dal mazzo a un giocatore
 var centro := {}                  ## carta/scritta grande al centro
+var umori := {}                   ## giocatore -> {e, fino}: espressione del momento
+var tex_ritratti := {}
 var strisce := {}                 ## posto -> {txt, col, fino}
 var sovra := {}                   ## riepilogo di fine round / finale
 var sovra_attesa := false
@@ -233,7 +243,7 @@ func _giocatori_iniziali() -> Array:
 			gg.append({"nome": "Giocatore %d" % (i + 1), "tipo": "umano", "locale": true, "posto": -1})
 	var k := 0
 	while gg.size() < int(opz.tavolo) and gg.size() < MAX_GIOCATORI:
-		gg.append({"nome": NOMI_IA[k % NOMI_IA.size()], "tipo": "ia", "stile": STILI_IA[k % STILI_IA.size()], "car": CARATTERI[k % CARATTERI.size()], "posto": -1})
+		gg.append({"nome": NOMI_IA[k % NOMI_IA.size()], "tipo": "ia", "stile": STILI_IA[k % STILI_IA.size()], "car": CARATTERI[k % CARATTERI.size()], "ritratto": RITRATTI[k % RITRATTI.size()], "posto": -1})
 		k += 1
 	return gg
 
@@ -267,6 +277,7 @@ func _parti() -> void:
 	schermata = "gioco"
 	sovra = {}
 	strisce = {}
+	umori = {}
 	centro = {}
 	volo = {}
 	m.ritmo = _ritmo
@@ -301,6 +312,8 @@ func _su_richiesta(_a: Dictionary) -> void:
 
 func _ritmo(e: Dictionary) -> void:
 	ultimo_ev = e
+	if e.t != "pensa":
+		_reazioni(e)
 	_pubblica()
 	var p := int(e.get("p", -1))
 	match e.t:
@@ -364,6 +377,84 @@ func _ritmo(e: Dictionary) -> void:
 			sovra = {"tipo": "fine"}
 	_pubblica()
 
+func _umore(p: int, e: int, durata := 4.0) -> void:
+	if p >= 0:
+		umori[p] = {"e": e, "fino": _ora() + durata * maxf(vel, 0.05)}
+
+## L'espressione di un giocatore adesso: quella del momento, altrimenti dipende da come gli va il round
+func _espressione(p: int) -> int:
+	if umori.has(p):
+		if _ora() < float(umori[p].fino):
+			return int(umori[p].e)
+		umori.erase(p)
+	if m == null or p >= m.g.size():
+		return SERENO
+	if m.g[p].flip7:
+		return ALLEGRO
+	if m.g[p].stato == "sballato":
+		return TRISTE
+	return SERENO
+
+func _ritratto(chiave: String, e: int) -> Texture2D:
+	var k := "%s_%d" % [chiave, e]
+	if not tex_ritratti.has(k):
+		var f := "res://assets/ritratti/%s.webp" % k
+		tex_ritratti[k] = load(f) if ResourceLoader.exists(f) else null
+	return tex_ritratti[k]
+
+## Le facce reagiscono a quello che succede
+func _reazioni(e: Dictionary) -> void:
+	var p := int(e.get("p", -1))
+	var da := int(e.get("da", -1))
+	match e.t:
+		"round":
+			umori = {}
+		"flip7":
+			for q in m.g.size():
+				_umore(q, ALLEGRO if q == p else SORPRESO, 9.0 if q == p else 3.5)
+		"seconda_usata":
+			_umore(p, SORPRESO)
+		"numero":
+			if m.g[p].linea.size() >= 5:
+				_umore(p, ALLEGRO, 2.5)
+		"ferma":
+			if m.punti_round(p) >= 20:
+				_umore(p, ALLEGRO, 3.0)
+		"azione":
+			if da != p:
+				_umore(p, ARRABBIATO, 5.0)
+		"ruba":
+			_umore(p, ARRABBIATO, 5.0)
+			_umore(da, ALLEGRO, 4.0)
+		"scarta":
+			if da != p:
+				_umore(p, ARRABBIATO, 5.0)
+		"scambia":
+			_umore(p, SORPRESO)
+			_umore(int(e.get("q", -1)), SORPRESO)
+		"mod":
+			if m.veng():
+				if da != p:
+					_umore(p, ARRABBIATO, 5.0)
+			else:
+				_umore(p, ALLEGRO, 3.0)
+		"sfortunato":
+			_umore(p, TRISTE, 5.0)
+		"malus":
+			_umore(p, ARRABBIATO, 6.0)
+		"fine_round":
+			var mx := 1
+			for v in e.punti:
+				mx = maxi(mx, int(v))
+			for q in m.g.size():
+				if int(e.punti[q]) >= mx:
+					_umore(q, ALLEGRO, 16.0)
+				elif int(e.punti[q]) <= 0:
+					_umore(q, TRISTE, 16.0)
+		"fine_partita":
+			for q in m.g.size():
+				_umore(q, ALLEGRO if q == p else TRISTE, 99999.0)
+
 func _striscia(p: int, txt: String, col: Color, durata: float) -> void:
 	strisce[p] = {"txt": txt, "col": col, "fino": _ora() + durata * maxf(vel, 0.05)}
 
@@ -405,7 +496,8 @@ func _pubblica() -> void:
 		for p in m.g.size():
 			var x: Dictionary = m.g[p]
 			gg.append({"n": x.nome, "t": x.tipo, "s": int(x.get("posto", -1)), "tot": x.totale, "ult": x.ultimo, "st": x.stato, "l": x.linea, "m": x.mod,
-				"sec": x.seconda, "f7": x.flip7, "pr": m.punti_round(p), "loc": bool(x.get("locale", false))})
+				"sec": x.seconda, "f7": x.flip7, "pr": m.punti_round(p), "loc": bool(x.get("locale", false)),
+				"r": str(x.get("ritratto", "")) if x.tipo == "ia" else "", "e": _espressione(p)})
 		d.merge({"cfg": m.cfg, "round": m.round_n, "mazziere": m.mazziere, "nm": m.mazzo.size(), "ns": m.scarti.size(), "resto": resto, "g": gg,
 			"diario": m.diario.slice(-5), "vinc": m.vincitore, "sovra": sovra.get("tipo", "")}, true)
 		if sovra.get("tipo", "") == "fine":
@@ -507,6 +599,8 @@ func _avatar_giocatore(c: Vector2, raggio: float, p: int) -> void:
 	var s := int(x.get("posto", -1))
 	if posti.has(s):
 		t = posti[s].tex
+	elif x.tipo == "ia" and str(x.get("ritratto", "")) != "":
+		t = _ritratto(x.ritratto, _espressione(p))
 	_avatar(c, raggio, x.nome, Color(COLORI[p % COLORI.size()]), t, x.tipo == "ia")
 
 func _qr(r: Rect2) -> void:
@@ -599,6 +693,8 @@ func _disegna_sala() -> void:
 		_box(r, CARTA, BLU, 3, 16)
 		var rg := minf(ch * 0.4, 44.0)
 		var t: Texture2D = posti[x.posto].tex if posti.has(x.posto) else null
+		if x.tipo == "ia":
+			t = _ritratto(x.ritratto, SERENO)
 		_avatar(Vector2(r.position.x + rg + 16, r.position.y + ch / 2.0), rg, x.nome, Color(COLORI[i % COLORI.size()]), t, x.tipo == "ia")
 		var tx := r.position.x + rg * 2 + 36
 		var sotto := "gioca l'IA (%s)" % x.get("stile", "") if x.tipo == "ia" else ("su questo schermo" if x.get("locale", false) else "dal telefono")
@@ -1004,7 +1100,7 @@ func _rivincita() -> void:
 	m.fermato = true
 	var gg: Array = []
 	for x in vecchi:
-		gg.append({"nome": x.nome, "tipo": x.tipo, "uid": x.uid, "stile": x.stile, "car": x.get("car", {}), "locale": x.get("locale", false), "posto": int(x.get("posto", -1))})
+		gg.append({"nome": x.nome, "tipo": x.tipo, "uid": x.uid, "stile": x.stile, "car": x.get("car", {}), "ritratto": x.get("ritratto", ""), "locale": x.get("locale", false), "posto": int(x.get("posto", -1))})
 	m = Motore.new()
 	m.rng.randomize()
 	m.nuova_partita(gg, opz)

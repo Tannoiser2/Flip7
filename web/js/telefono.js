@@ -186,6 +186,7 @@ function avanti() {
 function avatar(g, i, cls = '') {
   const f = posti[g.s]?.foto;
   if (f) return `<span class="avatar ${cls}"><img src="${f}" alt=""></span>`;
+  if (g.r && g.t === 'ia') return `<span class="avatar ${cls}"><img src="img/ritratti/${g.r}_${g.e || 0}.webp" alt=""></span>`;
   return `<span class="avatar ${cls}" style="background:${COLORI[i % COLORI.length]}">${g.t === 'ia' ? 'IA' : esc((g.n || '?')[0].toUpperCase())}</span>`;
 }
 function etichetta(g) {
@@ -266,12 +267,16 @@ function vistaIo(g, me, a, mio) {
 
 function vistaTavolo(me) {
   const a = stato.a;
-  return `<div class="tavolo n${stato.g.length}">${stato.g.map((x, i) => `
+  // come sul tabellone: punteggio con il round in corso, e in alto chi ha più punti
+  const chiuso = stato.sovra === 'round' || stato.fase === 'fine';
+  const vivo = (x) => x.tot + (chiuso ? 0 : x.pr);
+  const ordine = stato.g.map((x, i) => ({ x, i })).sort((u, v) => vivo(v.x) - vivo(u.x) || u.i - v.i);
+  return `<div class="tavolo n${stato.g.length}">${ordine.map(({ x, i }) => `
     <div class="riga ${x.st} ${a && a.p === i ? 'tocca' : ''} ${i === me ? 'io' : ''}">
       ${avatar(x, i)}
       <div class="dati"><b>${esc(x.n)}</b><span>${etichetta(x)} ${x.pr >= 0 ? '+' : ''}${x.pr}</span></div>
       <div class="mini">${carteDi(x).map((c) => img(c)).join('')}</div>
-      <div class="tot">${x.tot}</div>
+      <div class="tot">${vivo(x)}</div>
     </div>`).join('')}
     <div class="mazzetto">Round ${stato.round} - nel mazzo ${stato.nm} carte - scarti ${stato.ns}</div></div>`;
 }
