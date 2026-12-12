@@ -3,6 +3,7 @@
 import { creaRete, RADICE } from './rete.js';
 import { suona, sbloccaAudio } from './suoni.js';
 import { nome as nomeCarta, SPIEGA, tipo, probabilita } from './regole.js';
+import { Banco, apriStanza, partitaSalvata } from './banco.js';
 
 const q = new URLSearchParams(location.search);
 const app = document.getElementById('app');
@@ -23,6 +24,8 @@ let ultimaRichiesta = 0;
 let inviata = 0;
 let occupato = false;
 let ultimoHtml = '';
+let banco = null;                 // se questo telefono ha aperto la stanza e fa da banco (niente tabellone)
+const VEL = Number(q.get('vel')) || 1;
 
 function carica(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function salva(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ok */ } }
@@ -44,6 +47,9 @@ function disegnaIngresso() {
       <input id="nome" class="campo" maxlength="14" placeholder="Il tuo nome" value="${esc(nome)}" autocomplete="off">
       <input id="codice" class="campo codice" maxlength="4" placeholder="CODICE" value="${esc(codice)}" autocomplete="off" autocapitalize="characters">
       <button id="entra" class="bottone verde">ENTRA</button>
+      <div class="oppure">non c'è un tabellone? fai tu da banco</div>
+      <button id="apri" class="bottone blu">APRI UNA STANZA</button>
+      ${partitaSalvata() ? '<button id="riprendi" class="bottone giallo">RIPRENDI LA PARTITA</button>' : ''}
       <div class="errore">${esc(errore)}</div>
     </div>
   </div>`;
@@ -51,6 +57,36 @@ function disegnaIngresso() {
   document.getElementById('nome').addEventListener('input', (e) => { nome = e.target.value; });
   document.getElementById('codice').addEventListener('input', (e) => { codice = e.target.value.toUpperCase(); });
   document.getElementById('entra').addEventListener('click', entra);
+  document.getElementById('apri').addEventListener('click', () => apri(null));
+  document.getElementById('riprendi')?.addEventListener('click', () => apri(partitaSalvata()));
+}
+
+// questo telefono apre la stanza e fa da banco; con una partita salvata la riprende nella stessa stanza
+async function apri(salvata) {
+  if (occupato) return;
+  sbloccaAudio();
+  nome = (nome || '').trim().slice(0, 14);
+  if (!nome) { errore = 'Scrivi il tuo nome.'; return disegnaIngresso(); }
+  occupato = true;
+  errore = '';
+  try {
+    if (!rete) { rete = creaRete(); await rete.init(); }
+    let c = '';
+    if (salvata && (await rete.get(`${RADICE}/${salvata.codice}/host`)) === rete.uid) c = salvata.codice;
+    if (!c) c = await apriStanza(rete);
+    codice = c;
+    banco = new Banco(rete, c, VEL);
+    banco.ascolta();
+    occupato = false;
+    await entra();
+    if (posto < 0) throw new Error(errore || 'Non riesco a entrare nella stanza.');
+    if (salvata) banco.riprendi(salvata);
+  } catch (e) {
+    errore = String(e?.message || e);
+    occupato = false;
+    if (banco) { banco.chiudi(); banco = null; }
+    disegnaIngresso();
+  }
 }
 
 // il selfie: ritagliato quadrato e rimpicciolito (160 pixel, JPEG) per stare nella stanza
@@ -134,6 +170,7 @@ function ascolta() {
 }
 
 function esci(msg) {
+  if (banco) { banco.chiudi(); banco = null; }
   for (const f of stacca) { try { f(); } catch (e) { /* ok */ } }
   stacca = [];
   posto = -1;
@@ -177,6 +214,7 @@ function rispondi(v) {
   inviata = a.id;
   suona('click');
   rete.push(`${RADICE}/${codice}/acts`, { s: posto, k: 'r', v: JSON.stringify({ id: a.id, v }) }).catch(() => { inviata = 0; });
+  if (stato.banco) scheda = 'tavolo';
   disegna();
 }
 function avanti() {
@@ -205,7 +243,8 @@ function disegna() {
   const a = stato.a;
   const mio = a && a.p === me && inviata !== a.id;
   let corpo = '';
-  if (scheda === 'tavolo' || !g) corpo = vistaTavolo(me);
+  if (scheda === 'banco' && banco) corpo = vistaBanco();
+  else if (scheda === 'tavolo' || !g) corpo = vistaTavolo(me);
   else if (scheda === 'prob') corpo = vistaProb(g);
   else corpo = vistaIo(g, me, a, mio);
   const messaggio = a ? a.txt : (stato.diario?.length ? stato.diario[stato.diario.length - 1] : '');
@@ -222,7 +261,9 @@ function disegna() {
       <button data-scheda="io" class="${scheda === 'io' ? 'su' : ''}">LE MIE CARTE</button>
       <button data-scheda="tavolo" class="${scheda === 'tavolo' ? 'su' : ''}">TAVOLO</button>
       <button data-scheda="prob" class="${scheda === 'prob' ? 'su' : ''}">PROBABILITA'</button>
+      ${banco ? `<button data-scheda="banco" class="${scheda === 'banco' ? 'su' : ''}">BANCO</button>` : ''}
     </nav>
+    ${cartaGirata(me)}
     ${sovra(me)}
   </div>`;
   // si ridisegna solo se cambia qualcosa: un tocco a metà non va perso
@@ -232,6 +273,53 @@ function disegna() {
   app.querySelectorAll('[data-scheda]').forEach((b) => b.addEventListener('click', () => { scheda = b.dataset.scheda; disegna(); }));
   app.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => rispondi(b.dataset.tipo === 's' ? b.dataset.r : Number(b.dataset.r))));
   app.querySelector('#avanti')?.addEventListener('click', avanti);
+  app.querySelectorAll('[data-banco]').forEach((b) => b.addEventListener('click', () => comandoBanco(b.dataset.banco, b.dataset.v)));
+}
+
+// senza tabellone: la carta appena girata compare grande per un momento su tutti i telefoni
+function cartaGirata(me) {
+  const ev = stato.ev;
+  if (!stato.banco || !ev || ev.t !== 'pesca' || !ev.c || stato.sovra) return '';
+  const chi = stato.g[ev.p];
+  return `<div class="girata"><div>${img(ev.c)}<b>${esc(ev.p === me ? 'A TE' : chi?.n || '')}${ev.di ? ` - ${ev.giro} di ${ev.di}` : ''}</b></div></div>`;
+}
+
+function qrSvg(testo) {
+  /* global qrcode */
+  try {
+    const qq = qrcode(0, 'M');
+    qq.addData(testo);
+    qq.make();
+    return qq.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch (e) { return ''; }
+}
+function indirizzo() {
+  return location.href.split('?')[0].split('#')[0] + '?s=' + codice + (q.get('rete') === 'locale' ? '&rete=locale' : '');
+}
+
+function comandoBanco(c, v) {
+  if (!banco) return;
+  suona('click');
+  if (c === 'inizia') banco.inizia();
+  else if (c === 'ia') banco.decideIA();
+  else if (c === 'rivincita') banco.rivincita();
+  else if (c === 'sala') { scheda = 'io'; banco.tornaInSala(); }
+  else if (c === 'caccia') banco.caccia(Number(v));
+  else if (c === 'tavolo') banco.opzione('tavolo', banco.opz.tavolo + Number(v));
+  else if (c === 'traguardo') banco.opzione('traguardo', Number(v));
+  else if (c === 'variante') banco.opzione('variante', v);
+}
+
+function vistaBanco() {
+  const a = stato.a;
+  const remoto = a && stato.g[a.p] && stato.g[a.p].s !== posto;
+  return `<div class="banco">
+    <div class="qr">${qrSvg(indirizzo())}</div>
+    <div class="cod">${esc(codice)}</div>
+    <div class="piccolo">Chi vuole entrare inquadra il codice o scrive le 4 lettere: prende il posto di un'IA.<br>Tieni questa pagina aperta: la partita gira sul tuo telefono.</div>
+    ${remoto ? `<button class="bottone blu" data-banco="ia">DECIDE L'IA PER ${esc(stato.g[a.p].n.toUpperCase())}</button>` : ''}
+    <button class="bottone" data-banco="sala">CHIUDI LA PARTITA</button>
+  </div>`;
 }
 
 function vistaIo(g, me, a, mio) {
@@ -242,7 +330,7 @@ function vistaIo(g, me, a, mio) {
   let h = `<div class="mie ${cls} ${g.st} ${compatta}">${n ? carte.map((c) => img(c)).join('') : '<div class="vuoto">Non hai ancora carte</div>'}</div>`;
   if (!mio) {
     const chi = a ? stato.g[a.p] : null;
-    h += `<div class="aspetta">${a && a.p === me ? 'Scelta inviata...' : chi ? `Tocca a <b>${esc(chi.n)}</b>` : 'Guarda il tabellone'}</div>`;
+    h += `<div class="aspetta">${a && a.p === me ? 'Scelta inviata...' : chi ? `Tocca a <b>${esc(chi.n)}</b>` : (stato.banco ? 'Guarda il tavolo' : 'Guarda il tabellone')}</div>`;
     return h;
   }
   const d = a.dati;
@@ -306,7 +394,7 @@ function vistaProb(g) {
 function sovra(me) {
   if (stato.fase === 'fine') {
     const v = stato.g[stato.vinc];
-    return `<div class="sovra"><div class="foglio"><h2>${stato.vinc === me ? 'HAI VINTO!' : 'HA VINTO ' + esc((v?.n || '').toUpperCase())}</h2>${classifica(me)}<p>La rivincita si decide sul tabellone.</p></div></div>`;
+    return `<div class="sovra"><div class="foglio"><h2>${stato.vinc === me ? 'HAI VINTO!' : 'HA VINTO ' + esc((v?.n || '').toUpperCase())}</h2>${classifica(me)}${banco ? '<button class="bottone verde" data-banco="rivincita">RIVINCITA</button><button class="bottone blu" data-banco="sala">SALA D\'ATTESA</button>' : `<p>La rivincita si decide ${stato.banco ? 'dal telefono che fa da banco' : 'sul tabellone'}.</p>`}</div></div>`;
   }
   if (stato.sovra === 'round') {
     return `<div class="sovra"><div class="foglio"><h2>FINE DEL ROUND ${stato.round}</h2>${classifica(me, true)}${me >= 0 ? '<button id="avanti" class="bottone verde">PROSSIMO ROUND</button>' : ''}</div></div>`;
@@ -318,7 +406,31 @@ function classifica(me, round = false) {
   return `<div class="classifica">${ord.map(({ x, i }) => `<div class="${i === me ? 'io' : ''}">${avatar(x, i)}<b>${esc(x.n)}</b>${round ? `<span class="${x.ult > 0 ? 'piu' : 'zero'}">${x.ult >= 0 ? '+' : ''}${x.ult}</span>` : ''}<em>${x.tot}</em></div>`).join('')}</div>`;
 }
 
+function disegnaSalaBanco() {
+  const o = banco.opz;
+  const gg = banco.giocatoriIniziali();
+  const scelta = (et, acceso, c, v) => `<button class="${acceso ? 'su' : ''}" data-banco="${c}" data-v="${v}">${et}</button>`;
+  const html = `
+  <div class="ingresso sala">
+    <div class="foglio">
+      <div class="riga-qr"><div class="qr">${qrSvg(indirizzo())}</div><div><div class="piccolo">Stanza</div><div class="cod">${esc(codice)}</div><div class="piccolo">Gli altri inquadrano il codice<br>o scrivono le 4 lettere</div></div></div>
+      <div class="presenti">${gg.map((x, i) => `<div>${x.tipo === 'ia' ? `<span class="avatar"><img src="img/ritratti/${x.ritratto}_0.webp" alt=""></span>` : (posti[x.posto]?.foto ? `<span class="avatar"><img src="${posti[x.posto].foto}" alt=""></span>` : `<span class="avatar" style="background:${COLORI[i % COLORI.length]}">${esc((x.nome || '?')[0].toUpperCase())}</span>`)}<b>${esc(x.nome)}</b>${x.tipo !== 'ia' && x.posto !== posto ? `<button class="via" data-banco="caccia" data-v="${x.posto}">X</button>` : ''}</div>`).join('')}</div>
+      <div class="scelte">${scelta('FLIP 7', o.variante === 'base', 'variante', 'base')}${scelta('VENGEANCE', o.variante === 'vengeance' && !o.brutale, 'variante', 'vengeance')}${scelta('BRUTAL', o.variante === 'vengeance' && o.brutale, 'variante', 'brutal')}</div>
+      <div class="scelte"><span>Si vince a</span>${[100, 200, 300].map((t) => scelta(t, o.traguardo === t, 'traguardo', t)).join('')}</div>
+      <div class="scelte"><span>Posti (i vuoti all'IA)</span><button data-banco="tavolo" data-v="-1">-</button><b>${o.tavolo}</b><button data-banco="tavolo" data-v="1">+</button></div>
+      <button class="bottone verde" data-banco="inizia">INIZIA LA PARTITA</button>
+      <label class="piccolo cambia">Cambia il tuo selfie<input type="file" accept="image/*" capture="user" id="scatto" hidden></label>
+    </div>
+  </div>`;
+  if (html === ultimoHtml && app.firstElementChild?.classList.contains('sala')) return;
+  ultimoHtml = html;
+  app.innerHTML = html;
+  app.querySelectorAll('[data-banco]').forEach((b) => b.addEventListener('click', () => comandoBanco(b.dataset.banco, b.dataset.v)));
+  document.getElementById('scatto').addEventListener('change', (e) => scatta(e.target.files[0], disegna));
+}
+
 function disegnaAttesa() {
+  if (banco) return disegnaSalaBanco();
   const l = Object.entries(posti).map(([k, v]) => `<div>${v.foto ? `<span class="avatar"><img src="${v.foto}" alt=""></span>` : `<span class="avatar" style="background:${COLORI[k % COLORI.length]}">${esc((v.name || '?')[0].toUpperCase())}</span>`}<b>${esc(v.name)}</b></div>`).join('');
   const v = stato?.cfg?.variante === 'vengeance' ? (stato.cfg.brutale ? 'With a Vengeance - Brutal' : 'With a Vengeance') : 'Flip 7';
   app.innerHTML = `
@@ -327,7 +439,7 @@ function disegnaAttesa() {
     <div class="foglio">
       <label class="selfie">${foto ? `<img src="${foto}" alt="">` : '<span>FATTI<br>UN SELFIE</span>'}<input type="file" accept="image/*" capture="user" id="scatto" hidden></label>
       <h2>Sei dentro, ${esc(nome)}!</h2>
-      <div class="piccolo">Stanza ${esc(codice)} - si gioca a ${esc(v)}${stato?.cfg ? ', si vince a ' + stato.cfg.traguardo : ''}.<br>La partita parte dal tabellone.</div>
+      <div class="piccolo">Stanza ${esc(codice)} - si gioca a ${esc(v)}${stato?.cfg ? ', si vince a ' + stato.cfg.traguardo : ''}.<br>La partita parte ${stato?.banco ? 'dal telefono di chi ha aperto la stanza' : 'dal tabellone'}.</div>
       <div class="presenti">${l}</div>
     </div>
   </div>`;
@@ -336,4 +448,5 @@ function disegnaAttesa() {
 
 // ---------------------------------------------------------------- avvio
 disegnaIngresso();
-if (codice && nome && carica('flip7_stanza') === codice) entra();
+// chi faceva da banco non rientra da semplice giocatore: gli si offre di riprendere la partita
+if (codice && nome && carica('flip7_stanza') === codice && partitaSalvata()?.codice !== codice) entra();

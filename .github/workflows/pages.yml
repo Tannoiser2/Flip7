@@ -40,6 +40,9 @@ jobs:
       - name: Partite automatiche di controllo
         run: ./godot --headless --path . --import >/dev/null 2>&1 || true; ./godot --headless --path . -s tests/sim.gd -- corto
 
+      - name: Partite automatiche con il motore JavaScript (telefono che fa da banco)
+        run: node tests/sim_js.mjs
+
       - name: Esporta il tabellone e copia la pagina dei telefoni
         run: tools/costruisci_web.sh ./godot
 

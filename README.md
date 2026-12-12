@@ -16,6 +16,16 @@ in compagnia:
 Si gioca qui: **https://tannoiser2.github.io/Flip7/** (sul tabellone: *Apri il tavolo*).
 I telefoni aprono `telefono.html` dal QR code, oppure scrivono il codice di 4 lettere.
 
+## Senza tabellone: solo telefoni
+
+Se non c'è una TV, un telefono può fare da **banco**: nella pagina dei telefoni si scrive il nome e si tocca
+**Apri una stanza**. Compaiono il codice e il QR da far inquadrare agli altri, le scelte (gioco, traguardo, posti: i vuoti
+vanno all'IA) e **Inizia la partita**. La partita gira sul telefono che ha aperto la stanza (`web/js/motore.js`, lo stesso
+motore del tabellone riscritto in JavaScript, e `web/js/banco.js`): quel telefono deve restare con la pagina aperta. Se si
+ricarica o si chiude, riaprendo la pagina compare **Riprendi la partita**. Tutti vedono la carta appena girata comparire
+grande sul proprio telefono e seguono il resto dalla scheda *Tavolo*; chi fa da banco ha in più la scheda *Banco* (codice
+per chi arriva dopo, *Decide l'IA*, *Chiudi la partita*).
+
 ## La sala d'attesa
 
 - **Gioco**: Flip 7, With a Vengeance, oppure Vengeance in *Brutal mode*.
@@ -82,9 +92,11 @@ sceglie fra +15 a sé e -15 a un altro.
 
 ```
 godot --headless --path . -s tests/sim.gd          # 900 partite fra IA, con i controlli sulle regole
+node tests/sim_js.mjs                              # lo stesso con il motore JavaScript (telefono che fa da banco)
 python3 tools/controlla_glifi.py                   # nessun carattere mancante nei font
 tools/costruisci_web.sh godot                      # versione web in build/web
 python3 tests/browser.py base                      # tabellone + 3 telefoni nel browser (anche: vengeance, brutal)
+python3 tests/browser_banco.py base                # tre telefoni senza tabellone, con ricarica e ripresa del banco
 ```
 
 La pubblicazione su GitHub Pages parte a mano (Actions → Pubblica → Run workflow) o con un commit che contiene
