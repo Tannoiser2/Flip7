@@ -178,3 +178,4 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .girata .carta { width: min(52vw, 230px); border-width: 4px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
 .girata b { font-family: 'Bungee'; font-size: 22px; color: #fff; background: var(--blu); border: 3px solid var(--giallo); border-radius: 12px; padding: 4px 14px; white-space: nowrap; }
 @keyframes gira { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.mazzetto button, button.cambia { font: inherit; color: var(--rosso); text-decoration: underline; font-weight: 700; }

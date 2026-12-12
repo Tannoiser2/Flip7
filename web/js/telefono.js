@@ -56,7 +56,7 @@ function disegnaIngresso() {
   document.getElementById('scatto').addEventListener('change', (e) => scatta(e.target.files[0], disegnaIngresso));
   document.getElementById('nome').addEventListener('input', (e) => { nome = e.target.value; });
   document.getElementById('codice').addEventListener('input', (e) => { codice = e.target.value.toUpperCase(); });
-  document.getElementById('entra').addEventListener('click', entra);
+  document.getElementById('entra').addEventListener('click', () => entra());
   document.getElementById('apri').addEventListener('click', () => apri(null));
   document.getElementById('riprendi')?.addEventListener('click', () => apri(partitaSalvata()));
 }
@@ -75,6 +75,9 @@ async function apri(salvata) {
     if (salvata && (await rete.get(`${RADICE}/${salvata.codice}/host`)) === rete.uid) c = salvata.codice;
     if (!c) c = await apriStanza(rete);
     codice = c;
+    posto = -1;
+    stato = null;
+    posti = {};
     banco = new Banco(rete, c, VEL);
     banco.ascolta();
     occupato = false;
@@ -108,7 +111,8 @@ async function scatta(file, poi) {
   poi();
 }
 
-async function entra() {
+// auto: rientro automatico dopo una ricarica della pagina (solo in una stanza aperta da poco)
+async function entra(auto = false) {
   if (occupato) return;
   sbloccaAudio();
   nome = (nome || '').trim().slice(0, 14);
@@ -122,6 +126,11 @@ async function entra() {
     if (!rete) { rete = creaRete(); await rete.init(); }
     const host = await rete.get(`${RADICE}/${codice}/host`);
     if (!host) throw new Error('Stanza non trovata: controlla il codice.');
+    if (auto) {
+      // una stanza di ieri non è la partita di stasera: si torna alla pagina d'ingresso
+      const creata = Number(await rete.get(`${RADICE}/${codice}/created`)) || 0;
+      if (Date.now() - creata > 6 * 3600 * 1000) { occupato = false; dimentica(); disegnaIngresso(); return; }
+    }
     const seats = (await rete.get(`${RADICE}/${codice}/seats`)) || {};
     let mio = -1;
     for (const [k, v] of Object.entries(seats)) if (v && v.uid === rete.uid) mio = Number(k);
@@ -138,6 +147,7 @@ async function entra() {
     }
     posto = mio;
     salva('flip7_stanza', codice);
+    indirizzoStanza(banco ? '' : codice);
     ascolta();
     schermoAcceso();
   } catch (e) {
@@ -156,7 +166,7 @@ function ascolta() {
   stacca.push(rete.on(`${RADICE}/${codice}/seats`, (v) => {
     posti = v || {};
     if (posti[posto]?.uid === rete.uid) visto = true;
-    else if (visto) { esci('Sei stato tolto dal tavolo.'); return; }
+    else if (visto) { dimentica(); esci(v ? 'Sei stato tolto dal tavolo.' : 'La stanza è stata chiusa.'); return; }
     disegna();
   }));
   stacca.push(rete.on(`${RADICE}/${codice}/game`, (v) => {
@@ -167,6 +177,32 @@ function ascolta() {
     avvisi(prima, s);
     disegna();
   }));
+}
+
+// l'indirizzo della pagina segue la stanza: con una ricarica si rientra in quella giusta, non in una vecchia
+function indirizzoStanza(c) {
+  try {
+    const u = new URL(location.href);
+    if (c) u.searchParams.set('s', c); else u.searchParams.delete('s');
+    history.replaceState(null, '', u);
+  } catch (e) { /* ok */ }
+}
+function dimentica() {
+  codice = '';
+  salva('flip7_stanza', '');
+  indirizzoStanza('');
+}
+
+// esce davvero dalla stanza: libera il posto (chi fa da banco chiude la stanza per tutti)
+async function lascia() {
+  const c = codice, i = posto, eraBanco = !!banco;
+  if (eraBanco) { try { localStorage.removeItem('flip7_banco'); } catch (e) { /* ok */ } }
+  dimentica();
+  esci('');
+  try {
+    if (eraBanco) await rete.remove(`${RADICE}/${c}`);
+    else if (i >= 0) await rete.remove(`${RADICE}/${c}/seats/${i}`);
+  } catch (e) { /* ok */ }
 }
 
 function esci(msg) {
@@ -274,6 +310,7 @@ function disegna() {
   app.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => rispondi(b.dataset.tipo === 's' ? b.dataset.r : Number(b.dataset.r))));
   app.querySelector('#avanti')?.addEventListener('click', avanti);
   app.querySelectorAll('[data-banco]').forEach((b) => b.addEventListener('click', () => comandoBanco(b.dataset.banco, b.dataset.v)));
+  app.querySelector('[data-lascia]')?.addEventListener('click', lascia);
 }
 
 // senza tabellone: la carta appena girata compare grande per un momento su tutti i telefoni
@@ -366,7 +403,7 @@ function vistaTavolo(me) {
       <div class="mini">${carteDi(x).map((c) => img(c)).join('')}</div>
       <div class="tot">${vivo(x)}</div>
     </div>`).join('')}
-    <div class="mazzetto">Round ${stato.round} - nel mazzo ${stato.nm} carte - scarti ${stato.ns}</div></div>`;
+    <div class="mazzetto">Stanza ${esc(codice)} - round ${stato.round} - mazzo ${stato.nm} - scarti ${stato.ns}${banco ? '' : ' - <button data-lascia="1">ESCI</button>'}</div></div>`;
 }
 
 function vistaProb(g) {
@@ -419,13 +456,14 @@ function disegnaSalaBanco() {
       <div class="scelte"><span>Si vince a</span>${[100, 200, 300].map((t) => scelta(t, o.traguardo === t, 'traguardo', t)).join('')}</div>
       <div class="scelte"><span>Posti (i vuoti all'IA)</span><button data-banco="tavolo" data-v="-1">-</button><b>${o.tavolo}</b><button data-banco="tavolo" data-v="1">+</button></div>
       <button class="bottone verde" data-banco="inizia">INIZIA LA PARTITA</button>
-      <label class="piccolo cambia">Cambia il tuo selfie<input type="file" accept="image/*" capture="user" id="scatto" hidden></label>
+      <div class="piccolo"><label class="cambia">Cambia il tuo selfie<input type="file" accept="image/*" capture="user" id="scatto" hidden></label> - <button class="cambia" data-lascia="1">Chiudi la stanza</button></div>
     </div>
   </div>`;
   if (html === ultimoHtml && app.firstElementChild?.classList.contains('sala')) return;
   ultimoHtml = html;
   app.innerHTML = html;
   app.querySelectorAll('[data-banco]').forEach((b) => b.addEventListener('click', () => comandoBanco(b.dataset.banco, b.dataset.v)));
+  app.querySelector('[data-lascia]')?.addEventListener('click', lascia);
   document.getElementById('scatto').addEventListener('change', (e) => scatta(e.target.files[0], disegna));
 }
 
@@ -441,12 +479,14 @@ function disegnaAttesa() {
       <h2>Sei dentro, ${esc(nome)}!</h2>
       <div class="piccolo">Stanza ${esc(codice)} - si gioca a ${esc(v)}${stato?.cfg ? ', si vince a ' + stato.cfg.traguardo : ''}.<br>La partita parte ${stato?.banco ? 'dal telefono di chi ha aperto la stanza' : 'dal tabellone'}.</div>
       <div class="presenti">${l}</div>
+      <button class="bottone blu" id="lascia">ESCI DALLA STANZA</button>
     </div>
   </div>`;
+  document.getElementById('lascia').addEventListener('click', lascia);
   document.getElementById('scatto').addEventListener('change', (e) => scatta(e.target.files[0], disegna));
 }
 
 // ---------------------------------------------------------------- avvio
 disegnaIngresso();
 // chi faceva da banco non rientra da semplice giocatore: gli si offre di riprendere la partita
-if (codice && nome && carica('flip7_stanza') === codice && partitaSalvata()?.codice !== codice) entra();
+if (codice && nome && carica('flip7_stanza') === codice && partitaSalvata()?.codice !== codice) entra(true);

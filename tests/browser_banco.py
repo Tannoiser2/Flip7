@@ -68,6 +68,18 @@ with sync_playwright() as pw:
                 else:
                     b.nth(random.randrange(n)).click(timeout=600)
             except Exception: pass
+    # uscita: un ospite esce dalla stanza, poi il banco la chiude e l'altro ospite torna all'ingresso
+    ospite = telefoni[1][1]; ultimo = telefoni[2][1]
+    banco.click('[data-banco=sala]'); ospite.wait_for_selector('#lascia', timeout=8000)
+    ospite.click('#lascia'); ospite.wait_for_selector('#apri')
+    uscita = 's=' not in ospite.url
+    banco.wait_for_selector('.sala'); banco.click('[data-lascia]'); banco.wait_for_selector('#apri')
+    ultimo.wait_for_selector('#apri', timeout=8000); chiusa = 'chiusa' in ultimo.locator('.errore').inner_text()
+    # e chi apre una stanza nuova partendo da un indirizzo con un codice vecchio entra in quella nuova
+    banco.goto(B + f'telefono.html?s={codice}&rete=locale'); banco.fill('#nome', 'Stefano'); banco.click('#apri'); banco.wait_for_selector('.sala .cod')
+    nuova = banco.locator('.cod').inner_text().strip()
+    print('uscita ospite', uscita, '| stanza chiusa', chiusa, '| stanza nuova', nuova, nuova != codice)
+    if not (uscita and chiusa and nuova != codice): errori.append('uscita o riapertura non riuscita')
     print('passi', passi, 'finita', finita, 'ricaricato', ricaricato)
     br.close()
 for e in errori[:15]: print('ERRORE', e)
