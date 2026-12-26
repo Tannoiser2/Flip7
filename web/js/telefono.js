@@ -278,6 +278,7 @@ function disegna() {
   const g = me >= 0 ? stato.g[me] : null;
   const a = stato.a;
   const mio = a && a.p === me && inviata !== a.id;
+  if (scheda === 'prob' && !stato.prob) scheda = 'io';   // chi apre la stanza può spegnere le probabilità
   let corpo = '';
   if (scheda === 'banco' && banco) corpo = vistaBanco();
   else if (scheda === 'tavolo' || !g) corpo = vistaTavolo(me);
@@ -296,7 +297,7 @@ function disegna() {
     <nav>
       <button data-scheda="io" class="${scheda === 'io' ? 'su' : ''}">LE MIE CARTE</button>
       <button data-scheda="tavolo" class="${scheda === 'tavolo' ? 'su' : ''}">TAVOLO</button>
-      <button data-scheda="prob" class="${scheda === 'prob' ? 'su' : ''}">PROBABILITA'</button>
+      ${stato.prob ? `<button data-scheda="prob" class="${scheda === 'prob' ? 'su' : ''}">PROBABILITA'</button>` : ''}
       ${banco ? `<button data-scheda="banco" class="${scheda === 'banco' ? 'su' : ''}">BANCO</button>` : ''}
     </nav>
     ${cartaGirata(me)}
@@ -345,6 +346,7 @@ function comandoBanco(c, v) {
   else if (c === 'tavolo') banco.opzione('tavolo', banco.opz.tavolo + Number(v));
   else if (c === 'traguardo') banco.opzione('traguardo', Number(v));
   else if (c === 'variante') banco.opzione('variante', v);
+  else if (c === 'prob') banco.opzione('prob', v === '1');
 }
 
 function vistaBanco() {
@@ -355,6 +357,7 @@ function vistaBanco() {
     <div class="cod">${esc(codice)}</div>
     <div class="piccolo">Chi vuole entrare inquadra il codice o scrive le 4 lettere: prende il posto di un'IA.<br>Tieni questa pagina aperta: la partita gira sul tuo telefono.</div>
     ${remoto ? `<button class="bottone blu" data-banco="ia">DECIDE L'IA PER ${esc(stato.g[a.p].n.toUpperCase())}</button>` : ''}
+    <button class="bottone giallo" data-banco="prob" data-v="${stato.prob ? 0 : 1}">${stato.prob ? 'NASCONDI' : 'MOSTRA'} LE PROBABILITA'</button>
     <button class="bottone" data-banco="sala">CHIUDI LA PARTITA</button>
   </div>`;
 }
@@ -378,7 +381,7 @@ function vistaIo(g, me, a, mio) {
       <button class="mazzo" data-r="pesca" data-tipo="s"><img src="img/carte/${stato.cfg.variante === 'vengeance' ? 'vdorso' : 'dorso'}.webp" alt=""><b>PESCA</b></button>
       ${d.scelte.includes('sto') ? `<button class="bottone verde fermo" data-r="sto" data-tipo="s">MI FERMO<small>${g.pr} punti</small></button>` : '<div class="obbligo">Devi pescare</div>'}
     </div>
-    <button class="rischio ${livello}" data-scheda="prob">Rischio di sballare: <b>${pct(pr.sballo)}</b></button>`;
+    ${stato.prob ? `<button class="rischio ${livello}" data-scheda="prob">Rischio di sballare: <b>${pct(pr.sballo)}</b></button>` : ''}`;
   } else if (a.tipo === 'bersaglio') {
     h += `<div class="scelta"><div class="incarta">${d.carta !== 'flip7' ? img(d.carta, 'media') : ''}<span>${esc(SPIEGA[d.carta] || (d.carta === 'flip7' ? 'Tocca te stesso per +15, un altro per togliergli 15 punti.' : 'Scegli chi riceve il modificatore.'))}</span></div>
       <div class="bersagli">${d.posti.map((p) => { const x = stato.g[p]; return `<button data-r="${p}">${avatar(x, p)}<b>${esc(p === me ? 'A ME' : x.n)}</b><small>round ${x.pr} - totale ${x.tot}</small></button>`; }).join('')}</div></div>`;
@@ -455,6 +458,7 @@ function disegnaSalaBanco() {
       <div class="scelte">${scelta('FLIP 7', o.variante === 'base', 'variante', 'base')}${scelta('VENGEANCE', o.variante === 'vengeance' && !o.brutale, 'variante', 'vengeance')}${scelta('BRUTAL', o.variante === 'vengeance' && o.brutale, 'variante', 'brutal')}</div>
       <div class="scelte"><span>Si vince a</span>${[100, 200, 300].map((t) => scelta(t, o.traguardo === t, 'traguardo', t)).join('')}</div>
       <div class="scelte"><span>Posti (i vuoti all'IA)</span><button data-banco="tavolo" data-v="-1">-</button><b>${o.tavolo}</b><button data-banco="tavolo" data-v="1">+</button></div>
+      <div class="scelte due"><span>Probabilità</span>${scelta('NASCOSTE', !o.prob, 'prob', 0)}${scelta('VISIBILI', o.prob, 'prob', 1)}</div>
       <button class="bottone verde" data-banco="inizia">INIZIA LA PARTITA</button>
       <div class="piccolo"><label class="cambia">Cambia il tuo selfie<input type="file" accept="image/*" capture="user" id="scatto" hidden></label> - <button class="cambia" data-lascia="1">Chiudi la stanza</button></div>
     </div>

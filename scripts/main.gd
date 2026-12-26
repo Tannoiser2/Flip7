@@ -48,7 +48,7 @@ var rete: Rete
 var m: Motore
 var schermata := "attesa"         ## attesa, gioco
 var posti := {}                   ## posto del telefono -> {uid, nome, foto, tex}
-var opz := {"variante": "base", "brutale": false, "traguardo": 200, "tavolo": 4, "locali": 0, "vel": 1}
+var opz := {"variante": "base", "brutale": false, "traguardo": 200, "tavolo": 4, "locali": 0, "vel": 1, "prob": false}   ## prob: i telefoni mostrano rischio e probabilità
 var salvata := {}                 ## partita interrotta trovata all'avvio
 var zone: Array = []
 var vel := 1.0
@@ -121,6 +121,7 @@ func _leggi_opzioni() -> void:
 	opz.locali = clampi(int(opz.locali), 0, MAX_GIOCATORI)
 	opz.vel = clampi(int(opz.vel), 0, 2)
 	opz.brutale = bool(opz.brutale)
+	opz.prob = bool(opz.prob)
 
 func _salva_opzioni() -> void:
 	rete.salva("flip7_opzioni", JSON.stringify(opz))
@@ -491,7 +492,7 @@ func _pubblica() -> void:
 	if not rete.web:
 		return
 	n_stato += 1
-	var d := {"v": n_stato, "fase": schermata, "cfg": {"variante": opz.variante, "brutale": opz.brutale, "traguardo": opz.traguardo}}
+	var d := {"v": n_stato, "fase": schermata, "cfg": {"variante": opz.variante, "brutale": opz.brutale, "traguardo": opz.traguardo}, "prob": opz.prob}
 	if schermata == "gioco" and m != null:
 		var mz: Array = m.mazzo if not m.mazzo.is_empty() else m.scarti
 		var resto := {}
@@ -503,7 +504,7 @@ func _pubblica() -> void:
 			gg.append({"n": x.nome, "t": x.tipo, "s": int(x.get("posto", -1)), "tot": x.totale, "ult": x.ultimo, "st": x.stato, "l": x.linea, "m": x.mod,
 				"sec": x.seconda, "f7": x.flip7, "pr": m.punti_round(p), "loc": bool(x.get("locale", false)),
 				"r": str(x.get("ritratto", "")) if x.tipo == "ia" else "", "e": _espressione(p)})
-		d.merge({"cfg": m.cfg, "round": m.round_n, "mazziere": m.mazziere, "nm": m.mazzo.size(), "ns": m.scarti.size(), "resto": resto, "g": gg,
+		d.merge({"cfg": m.cfg, "round": m.round_n, "mazziere": m.mazziere, "nm": m.mazzo.size(), "ns": m.scarti.size(), "resto": resto if opz.prob else {}, "g": gg,
 			"diario": m.diario.slice(-5), "vinc": m.vincitore, "sovra": sovra.get("tipo", "")}, true)
 		if sovra.get("tipo", "") == "fine":
 			d.fase = "fine"
@@ -735,7 +736,7 @@ func _disegna_sala() -> void:
 	var umani := posti.size() + int(opz.locali)
 	_scritta(Rect2(x0, 190, wd * 0.5, 50), "AL TAVOLO: %d" % gg.size(), f_titolo, 40, BLU)
 	# opzioni (in basso), giocatori (in mezzo)
-	var y_opz := H - mg - 96.0 - 3 * 76.0 - 16.0
+	var y_opz := H - mg - 96.0 - 4 * 76.0 - 16.0
 	var area := Rect2(x0, 246, wd, y_opz - 246.0 - 14.0)
 	var righe := 5
 	var cw := (area.size.x - 16.0) / 2.0
@@ -763,7 +764,7 @@ func _disegna_sala() -> void:
 			_box(rb, ROSSO, BLU, 3, 24)
 			_scritta(rb, "X", f_titolo, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 			_zona(rb, func(): rete.caccia(posto))
-	# opzioni: tre righe
+	# opzioni: quattro righe
 	var et := 250.0
 	var ry := y_opz
 	_scritta(Rect2(x0, ry, et, 64), "GIOCO", f_titolo, 30, BLU)
@@ -789,6 +790,10 @@ func _disegna_sala() -> void:
 	var meta := (wd - et - 30.0) / 2.0
 	_contatore(Rect2(x0 + et, ry, meta, 64), "%d (i vuoti all'IA)" % int(opz.tavolo), func(): _opzione("tavolo", maxi(maxi(2, umani), int(opz.tavolo) - 1)), func(): _opzione("tavolo", mini(MAX_GIOCATORI, int(opz.tavolo) + 1)))
 	_contatore(Rect2(x0 + et + meta + 30, ry, meta, 64), "%d su questo schermo" % int(opz.locali), func(): _opzione("locali", maxi(0, int(opz.locali) - 1)), func(): _opzione("locali", mini(MAX_GIOCATORI - posti.size(), int(opz.locali) + 1)))
+	ry += 76
+	_scritta(Rect2(x0, ry, et - 14, 64), "PROBABILITA'", f_titolo, 30, BLU)
+	_scelta(Rect2(x0 + et, ry, meta, 64), "NASCOSTE", not opz.prob, func(): _opzione("prob", false))
+	_scelta(Rect2(x0 + et + meta + 30, ry, meta, 64), "SUI TELEFONI", opz.prob, func(): _opzione("prob", true))
 	# pulsanti
 	var by := H - mg - 96.0
 	var bx := x0

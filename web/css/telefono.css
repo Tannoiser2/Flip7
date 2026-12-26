@@ -179,3 +179,17 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .girata b { font-family: 'Bungee'; font-size: 22px; color: #fff; background: var(--blu); border: 3px solid var(--giallo); border-radius: 12px; padding: 4px 14px; white-space: nowrap; }
 @keyframes gira { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .mazzetto button, button.cambia { font: inherit; color: var(--rosso); text-decoration: underline; font-weight: 700; }
+.scelte.due span ~ button { flex: 0 0 104px; }
+.gioco nav button { font-size: 11px; }
+/* telefoni bassi (barra del browser aperta): sala d'attesa più compatta, tutto senza scorrere */
+@media (max-height: 740px) {
+  .ingresso.sala { padding: 6px 10px; }
+  .sala .foglio { gap: 5px; padding: 8px 12px; }
+  .sala .qr { width: 92px; min-width: 92px; height: 92px; }
+  .sala .cod { font-size: 36px; }
+  .sala .presenti { gap: 4px; }
+  .sala .presenti div { font-size: 14px; gap: 4px; padding: 1px 7px 1px 1px; }
+  .sala .presenti .avatar { width: 26px; height: 26px; min-width: 26px; font-size: 12px; border-width: 2px; }
+  .sala .scelte button { padding: 5px 2px; }
+  .ingresso.sala .foglio .bottone { font-size: 20px; padding: 6px 14px; }
+}

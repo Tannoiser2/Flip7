@@ -7,7 +7,7 @@ in compagnia:
   hanno davanti, i punti del round e il totale;
 - **ogni giocatore** inquadra il **QR code** con il telefono (pagina HTML leggera, niente da installare), scrive il
   nome, si fa un **selfie** ed è al tavolo: pesca toccando il mazzo, si ferma, sceglie i bersagli delle azioni;
-- il telefono ha anche la scheda **Probabilità**: rischio di sballare alla prossima carta, punti medi se si pesca,
+- il telefono può avere anche la scheda **Probabilità** (si accende dalla sala d'attesa): rischio di sballare alla prossima carta, punti medi se si pesca,
   consiglio e conto dei numeri rimasti nel mazzo;
 - i posti non occupati li gioca l'**IA**: dieci personaggi, ognuno con il suo carattere (da Zia Cautela, che incassa
   presto, a Capitan Rischio, che non si ferma quasi mai); contano le carte anche loro. `tests/stili.gd` misura come giocano;
@@ -34,6 +34,8 @@ per chi arriva dopo, *Decide l'IA*, *Chiudi la partita*).
 - **Su questo schermo**: giocatori che usano direttamente il tabellone (si tocca il mazzo per pescare, il pulsante
   nel proprio riquadro per fermarsi, i giocatori e le carte per le azioni). Serve per giocare da soli contro l'IA o in compagnia
   senza telefoni.
+- **Probabilità**: *nascoste* (di partenza) o *sui telefoni*. Se sono nascoste i telefoni non mostrano né la scheda
+  Probabilità né il rischio di sballare, e il conto delle carte rimaste non viene nemmeno inviato.
 - La **X** accanto a un giocatore lo toglie dal tavolo.
 
 Un telefono che entra a partita iniziata prende il posto di un giocatore IA (con i suoi punti); se un telefono lascia

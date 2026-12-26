@@ -36,6 +36,8 @@ with sync_playwright() as pw:
     banco.wait_for_timeout(600)
     if variante != 'base': banco.click('[data-banco=variante][data-v=vengeance]')
     banco.click('[data-banco=tavolo][data-v="1"]'); banco.wait_for_timeout(300)
+    prob = variante != 'base'
+    if prob: banco.click('[data-banco=prob][data-v="1"]'); banco.wait_for_timeout(200)
     foto(banco, f'banco_{variante}_sala'); foto(telefoni[1][1], f'banco_{variante}_ospite')
     banco.click('[data-banco=inizia]')
     random.seed(5); passi = 0; finita = False; ricaricato = False
@@ -61,7 +63,8 @@ with sync_playwright() as pw:
                     foto(t, f'banco_{variante}_turno')
                     if nome == 'Stefano' and passi > 20 and f'banco_{variante}_scheda' not in viste:
                         t.click('[data-scheda=banco]'); foto(t, f'banco_{variante}_scheda'); t.click('[data-scheda=io]')
-                    r = float(t.locator('.rischio b').inner_text(timeout=600).strip('%')) / 100
+                    if bool(t.locator('.rischio').count()) != prob: errori.append('probabilità: atteso ' + str(prob))
+                    r = float(t.locator('.rischio b').inner_text(timeout=600).strip('%')) / 100 if prob else (0.5 if t.locator('.mie img').count() >= 4 else 0)
                     if t.locator('[data-r=sto]').count() and r > 0.28: t.click('[data-r=sto]', timeout=600)
                     else: t.click('[data-r=pesca]', timeout=600)
                     if passi > 20: foto(t, f'banco_{variante}_tavolo')

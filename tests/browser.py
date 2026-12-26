@@ -57,10 +57,12 @@ with sync_playwright() as pw:
     def tocca(x, y): tv.mouse.click(x, y)
     # opzioni: 6 posti (i vuoti all'IA) e la variante; i pulsanti si trovano con le stesse formule di main.gd
     mg = 40; alto = Hh - 200 - mg; lq = min(W * 0.30, alto - 190); x0 = mg + lq + 30; wd = W - x0 - mg
-    y_opz = Hh - mg - 96 - 3 * 76 - 16; et = 250; bw = (wd - et - 20) / 3; meta = (wd - et - 30) / 2
+    y_opz = Hh - mg - 96 - 4 * 76 - 16; et = 250; bw = (wd - et - 20) / 3; meta = (wd - et - 30) / 2
     if variante != 'base':
         tocca(x0 + et + (bw + 10) * (2 if variante == 'brutal' else 1) + bw / 2, y_opz + 32)
     for _ in range(3): tocca(x0 + et + meta - 32, y_opz + 152 + 32); tv.wait_for_timeout(120)
+    prob = variante != 'base'   # nel base le probabilità restano nascoste, negli altri si accendono
+    if prob: tocca(x0 + et + meta + 30 + meta / 2, y_opz + 228 + 32)
     tv.wait_for_timeout(600)
     tv.screenshot(path=os.path.join(FOTO, f'tv_{variante}_sala.png'))
     tocca(x0 + wd / 2, Hh - mg - 48)
@@ -90,11 +92,12 @@ with sync_playwright() as pw:
             if n == 0: continue
             if t.locator('.turno').count():
                 foto(t, f'tel_{variante}_turno')
-                if passi > 30:
+                if bool(t.locator('[data-scheda=prob]').count()) != prob: errori.append('probabilità: atteso ' + str(prob))
+                if passi > 30 and prob:
                     t.click('[data-scheda=prob]'); foto(t, f'tel_{variante}_prob')
                     t.click('[data-scheda=tavolo]'); foto(t, f'tel_{variante}_tavolo'); t.click('[data-scheda=io]')
                     foto(tv, f'tv_{variante}_turno')
-                r = float(t.locator('.rischio b').inner_text().strip('%')) / 100
+                r = float(t.locator('.rischio b').inner_text().strip('%')) / 100 if prob else (0.5 if t.locator('.mie img').count() >= 4 else 0)
                 sto = t.locator('[data-r=sto]')
                 try:
                     if sto.count() and r > 0.28: sto.click(timeout=800)

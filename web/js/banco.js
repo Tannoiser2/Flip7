@@ -37,7 +37,7 @@ export class Banco {
     this.rete = rete;
     this.codice = codice;
     this.vel = velocita;
-    this.opz = { variante: 'base', brutale: false, traguardo: 200, tavolo: 4 };
+    this.opz = { variante: 'base', brutale: false, traguardo: 200, tavolo: 4, prob: false };   // prob: i telefoni mostrano rischio e probabilità
     try { Object.assign(this.opz, JSON.parse(localStorage.getItem('flip7_banco_opz') || '{}')); } catch (e) { /* ok */ }
     this.posti = {};
     this.m = null;
@@ -258,14 +258,14 @@ export class Banco {
   // lo stato pubblico per i telefoni: come quello del tabellone, più banco: true
   pubblica() {
     this.v += 1;
-    const d = { v: this.v, banco: true, fase: this.fase, cfg: { variante: this.opz.variante, brutale: this.opz.brutale, traguardo: this.opz.traguardo }, tavolo: this.opz.tavolo };
+    const d = { v: this.v, banco: true, fase: this.fase, cfg: { variante: this.opz.variante, brutale: this.opz.brutale, traguardo: this.opz.traguardo }, tavolo: this.opz.tavolo, prob: !!this.opz.prob };
     const m = this.m;
     if (this.fase === 'gioco' && m) {
       const mz = m.mazzo.length ? m.mazzo : m.scarti;
       const resto = {};
       for (const c of mz) resto[c] = (resto[c] || 0) + 1;
       Object.assign(d, {
-        cfg: m.cfg, round: m.round, mazziere: m.mazziere, nm: m.mazzo.length, ns: m.scarti.length, resto,
+        cfg: m.cfg, round: m.round, mazziere: m.mazziere, nm: m.mazzo.length, ns: m.scarti.length, resto: this.opz.prob ? resto : {},
         g: m.g.map((x, p) => ({ n: x.nome, t: x.tipo, s: x.posto, tot: x.totale, ult: x.ultimo, st: x.stato, l: x.linea, m: x.mod, sec: x.seconda, f7: x.flip7,
           pr: m.puntiRound(p), r: x.tipo === 'ia' ? x.ritratto : '', e: this._espressione(p) })),
         diario: m.diario.slice(-5), vinc: m.vincitore, sovra: this.sovra,
